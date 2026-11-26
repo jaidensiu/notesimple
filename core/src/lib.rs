@@ -4,5 +4,7 @@ pub mod error;
 pub mod geometry;
 pub mod model;
 pub mod notebook;
+pub mod pdf;
+pub mod raster;
 pub mod scene;
 pub mod storage;
