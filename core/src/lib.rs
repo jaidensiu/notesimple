@@ -1,5 +1,6 @@
 //! Supernotes shared core. See docs/ARCHITECTURE.md.
 
+pub mod edit;
 pub mod error;
 pub mod geometry;
 pub mod index;
