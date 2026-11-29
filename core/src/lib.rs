@@ -2,6 +2,7 @@
 
 pub mod edit;
 pub mod error;
+pub mod export;
 pub mod geometry;
 pub mod index;
 pub mod library;
