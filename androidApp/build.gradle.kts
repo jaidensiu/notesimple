@@ -10,8 +10,42 @@ kotlin {
         jvmTarget = JvmTarget.JVM_11
     }
 }
+// ---- Rust core + PDFium native libraries -------------------------------------------------
+val rustJniDir = layout.buildDirectory.dir("rustJniLibs")
+val coreDir = rootProject.file("core")
+val pdfiumDir = rootProject.file("third_party/pdfium")
+
+val fetchPdfium = tasks.register<Exec>("fetchPdfium") {
+    description = "Downloads pinned PDFium binaries (checksum-verified)"
+    commandLine(rootProject.file("scripts/fetch-pdfium.sh").absolutePath)
+    outputs.dir(pdfiumDir)
+    val pdf = pdfiumDir
+    onlyIf { !pdf.resolve("android-arm64/lib/libpdfium.so").exists() || !pdf.resolve("android-x64/lib/libpdfium.so").exists() }
+}
+
+val buildRustCore = tasks.register<Exec>("buildRustCore") {
+    description = "Builds the Rust core for Android ABIs with cargo-ndk"
+    dependsOn(fetchPdfium)
+    workingDir = coreDir
+    inputs.dir(coreDir.resolve("src"))
+    inputs.file(coreDir.resolve("Cargo.toml"))
+    inputs.file(coreDir.resolve("Cargo.lock")).optional()
+    outputs.dir(rustJniDir)
+    val out = rustJniDir.get().asFile
+    val cargo = File(System.getProperty("user.home"), ".cargo/bin/cargo").takeIf { it.exists() }?.absolutePath ?: "cargo"
+    commandLine(cargo, "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "29", "-o", out.absolutePath, "build", "--release")
+    val pdf = pdfiumDir
+    doLast {
+        for ((abi, dir) in listOf("arm64-v8a" to "android-arm64", "x86_64" to "android-x64")) {
+            pdf.resolve("$dir/lib/libpdfium.so").copyTo(out.resolve("$abi/libpdfium.so"), overwrite = true)
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(buildRustCore) }
+
 dependencies {
     implementation(project(":sharedUI"))
+    implementation(libs.androidx.fragment)
 
     implementation(libs.androidx.activity.compose)
 
@@ -33,6 +67,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        // the Rust core and PDFium are only built for these
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     packaging {
         resources {
@@ -55,4 +91,5 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets.getByName("main").jniLibs.directories.add(rustJniDir.get().asFile.absolutePath)
 }
