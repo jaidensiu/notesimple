@@ -1,0 +1,167 @@
+package com.jaidensiu.supernotes.notebook
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.jaidensiu.supernotes.canvas.CanvasEngine
+import com.jaidensiu.supernotes.canvas.ToolState
+import com.jaidensiu.supernotes.core.Core
+import com.jaidensiu.supernotes.core.ExportOptions
+import com.jaidensiu.supernotes.core.ExportResult
+import com.jaidensiu.supernotes.di.AppPlatform
+import com.jaidensiu.supernotes.di.AppScopeHolder
+import com.jaidensiu.supernotes.di.CoreStartup
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class NotebookUi(
+    val loading: Boolean = true,
+    val error: String? = null,
+    val title: String = "",
+    val readOnly: Boolean = false,
+    val pageCount: Int = 0,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val tools: ToolState = ToolState(),
+    val exporting: Boolean = false,
+    /** Warning shown once on open (e.g. opened on another device, recovered edits). */
+    val notice: String? = null,
+    val message: String? = null,
+)
+
+@AssistedInject
+class NotebookViewModel(
+    @Assisted val notebookId: String,
+    private val core: Core,
+    private val startup: CoreStartup,
+    private val platform: AppPlatform,
+    private val app: AppScopeHolder,
+) : ViewModel() {
+    private val _ui = MutableStateFlow(NotebookUi())
+    val ui: StateFlow<NotebookUi> = _ui.asStateFlow()
+    private val _engine = MutableStateFlow<CanvasEngine?>(null)
+    val engine: StateFlow<CanvasEngine?> = _engine.asStateFlow()
+    private val _exported = MutableStateFlow<ExportResult?>(null)
+    /** Last finished export, for the UI to share; cleared with [consumeExport]. */
+    val exported: StateFlow<ExportResult?> = _exported.asStateFlow()
+    private var session: NotebookSession? = null
+    private val renderDispatcher = Dispatchers.Default.limitedParallelism(2)
+
+    init {
+        viewModelScope.launch {
+            try {
+                startup.ready()
+                val s = NotebookSession.open(core, notebookId)
+                session = s
+                val st = s.state.value
+                val e = CanvasEngine(viewModelScope, s, renderDispatcher, platform.tileCacheBytes) { what, err ->
+                    println("Notesimple error: $what\n${err.stackTraceToString()}") // full trace for Xcode console / logcat
+                    message("$what: ${err.message ?: err::class.simpleName}")
+                }
+                e.restorePosition(st.meta.lastPage, st.meta.lastZoom)
+                e.onStylusDetected = { _ui.update { it.copy(tools = e.tools) } }
+                _engine.value = e
+                val notice = when {
+                    st.elsewhere != null -> "This notebook was recently open on ${st.elsewhere.device}. Edits from both devices may conflict."
+                    st.recovered > 0 -> "Recovered ${st.recovered} unsaved edits."
+                    st.corrupt.isNotEmpty() -> "${st.corrupt.size} damaged page(s) were set aside; the rest opened normally."
+                    st.readOnly -> "Created by a newer version. Opened read-only."
+                    else -> null
+                }
+                _ui.update { it.copy(loading = false, notice = notice) }
+                s.state.collect { cur ->
+                    _ui.update { it.copy(title = cur.meta.title, readOnly = cur.readOnly, pageCount = cur.pages.size, canUndo = cur.canUndo, canRedo = cur.canRedo) }
+                }
+            } catch (e: Throwable) {
+                _ui.update { it.copy(loading = false, error = e.message ?: e.toString()) }
+            }
+        }
+    }
+
+    fun message(text: String?) = _ui.update { it.copy(message = text) }
+    fun dismissNotice() = _ui.update { it.copy(notice = null) }
+
+    fun setTools(t: ToolState) {
+        _engine.value?.tools = t
+        _ui.update { it.copy(tools = t) }
+    }
+
+    fun undo() = _engine.value?.undo()
+    fun redo() = _engine.value?.redo()
+
+    private fun launchEdit(what: String, block: suspend (NotebookSession) -> Unit) {
+        val s = session ?: return
+        viewModelScope.launch { runCatching { block(s) }.onFailure { message("$what: ${it.message}") } }
+    }
+
+    fun addPageAfterCurrent() = launchEdit("Couldn't add a page") { s ->
+        val at = (_engine.value?.currentPage?.value ?: (s.pages.size - 1)) + 1
+        s.insertBlank(at)
+        _engine.value?.scrollToPage(at)
+    }
+
+    fun deleteCurrentPage() = launchEdit("Couldn't delete the page") { s ->
+        val idx = _engine.value?.currentPage?.value ?: return@launchEdit
+        val page = s.pages.getOrNull(idx) ?: return@launchEdit
+        if (s.pages.size <= 1) { message("A notebook needs at least one page"); return@launchEdit }
+        s.deletePages(listOf(page.id))
+    }
+
+    fun rotateCurrentPage() = launchEdit("Couldn't rotate the page") { s ->
+        val idx = _engine.value?.currentPage?.value ?: return@launchEdit
+        val page = s.pages.getOrNull(idx) ?: return@launchEdit
+        s.rotatePage(page.id, page.rotation + 90)
+    }
+
+    fun export(options: ExportOptions = ExportOptions()) {
+        val s = session ?: return
+        if (_ui.value.exporting) return
+        _ui.update { it.copy(exporting = true) }
+        viewModelScope.launch {
+            try {
+                val name = sanitize(_ui.value.title.ifBlank { "Notebook" })
+                _exported.value = s.exportPdf("${platform.cacheDir}/export/$name.pdf", options)
+            } catch (e: Throwable) {
+                message("Export failed: ${e.message}")
+            } finally {
+                _ui.update { it.copy(exporting = false) }
+            }
+        }
+    }
+
+    fun consumeExport() { _exported.value = null }
+
+    override fun onCleared() {
+        val e = _engine.value
+        e?.dispose()
+        val s = session ?: return
+        val page = e?.currentPage?.value ?: 0
+        val zoom = e?.relativeZoom ?: 1f
+        // the ViewModel scope is already cancelled; closing must still happen so the journal is compacted
+        app.scope.launch {
+            runCatching { s.setPosition(page, zoom) }
+            runCatching { s.close() }
+        }
+    }
+
+    @AssistedFactory
+    @ManualViewModelAssistedFactoryKey
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ManualViewModelAssistedFactory {
+        fun create(notebookId: String): NotebookViewModel
+    }
+
+    companion object {
+        fun sanitize(name: String) = name.map { if (it.isLetterOrDigit() || it in " -_.()") it else '_' }.joinToString("").trim().take(80).ifBlank { "Notebook" }
+    }
+}
