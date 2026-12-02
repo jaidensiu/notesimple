@@ -5,9 +5,23 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.metro)
 }
 
 kotlin {
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "SupernotesKit"
+            isStatic = true
+            // Swift only calls MainViewController(), so nothing else is exported (the core's cinterop can't be anyway)
+            binaryOption("bundleId", "com.jaidensiu.supernotes.SupernotesKit")
+        }
+    }
+    compilerOptions {
+        optIn.add("kotlinx.cinterop.ExperimentalForeignApi")
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     android {
         namespace = "com.jaidensiu.supernotes.sharedUI"
         compileSdk {
@@ -35,6 +49,11 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.graphics.core)
+            implementation(libs.androidx.motionprediction)
+            implementation(libs.androidx.biometric)
+            implementation(libs.androidx.fragment)
         }
         commonMain.dependencies {
             api(project(":sharedLogic"))
@@ -46,6 +65,8 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
+            implementation(libs.compose.icons)
+            implementation(libs.metrox.viewmodel.compose)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
