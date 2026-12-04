@@ -9,10 +9,6 @@ plugins {
 
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-        target.binaries.framework {
-            baseName = "SharedLogic"
-            isStatic = true
-        }
         // Rust core C ABI. The static library itself is linked by the Xcode app target, not here.
         target.compilations.getByName("main").cinterops.create("supernotesCore") {
             definitionFile.set(project.file("src/nativeInterop/cinterop/supernotesCore.def"))

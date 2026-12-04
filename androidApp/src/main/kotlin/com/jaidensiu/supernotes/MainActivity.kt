@@ -1,25 +1,19 @@
 package com.jaidensiu.supernotes
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.fragment.app.FragmentActivity
+import com.jaidensiu.supernotes.ui.App
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity (not ComponentActivity) so BiometricPrompt can attach for the optional app lock.
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
-        setContent {
-            App()
-        }
+        // fully transparent nav bar (no gray scrim on 3-button nav): every screen pads itself for the insets
+        window.isNavigationBarContrastEnforced = false
+        val graph = (application as SupernotesApp).graph
+        setContent { App(graph) }
     }
-}
-
-@Preview
-@Composable
-fun AppAndroidPreview() {
-    App()
 }
