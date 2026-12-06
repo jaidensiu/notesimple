@@ -23,12 +23,16 @@ import kotlin.reflect.KClass
 interface AppPlatform {
     /** Directory holding the library (notebooks/, index.sqlite, ...). Must persist and be app-private. */
     val libraryRoot: String
+
     /** Absolute path of the PDFium shared library to load. */
     val pdfiumPath: String
+
     /** Scratch directory for exports and imports; may be wiped by the OS. */
     val cacheDir: String
+
     /** Shown in "opened on another device" warnings. */
     val deviceName: String
+
     /** Tile cache budget; scale with device memory. */
     val tileCacheBytes: Long
 }
@@ -40,13 +44,16 @@ class AppScopeHolder(val scope: CoroutineScope)
 interface AppGraph : ViewModelGraph {
     val core: Core
 
-    @Provides @SingleIn(AppScope::class)
+    @Provides
+    @SingleIn(AppScope::class)
     fun provideIo(): CoroutineDispatcher = Dispatchers.IO
 
-    @Provides @SingleIn(AppScope::class)
+    @Provides
+    @SingleIn(AppScope::class)
     fun provideCore(io: CoroutineDispatcher): Core = Core(io)
 
-    @Provides @SingleIn(AppScope::class)
+    @Provides
+    @SingleIn(AppScope::class)
     fun provideAppScope(): AppScopeHolder = AppScopeHolder(CoroutineScope(SupervisorJob() + Dispatchers.Main))
 
     @DependencyGraph.Factory
@@ -61,8 +68,10 @@ interface AppGraph : ViewModelGraph {
 class AppViewModelFactory(
     override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel>,
     override val assistedFactoryProviders: Map<KClass<out ViewModel>, () -> ViewModelAssistedFactory>,
-    override val manualAssistedFactoryProviders: Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
+    override val manualAssistedFactoryProviders:
+    Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
 ) : MetroViewModelFactory()
 
 /** Builds the graph here, where the Metro compiler plugin runs; app modules must not call createGraphFactory. */
-fun createAppGraph(platform: AppPlatform): AppGraph = dev.zacsweers.metro.createGraphFactory<AppGraph.Factory>().create(platform)
+fun createAppGraph(platform: AppPlatform): AppGraph =
+    dev.zacsweers.metro.createGraphFactory<AppGraph.Factory>().create(platform)

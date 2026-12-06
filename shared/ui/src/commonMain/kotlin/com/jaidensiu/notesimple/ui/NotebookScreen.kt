@@ -10,7 +10,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -19,9 +18,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
 import androidx.compose.material.icons.rounded.BorderColor
@@ -46,10 +46,8 @@ import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -116,13 +114,19 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
     val showTools = engine != null && !ui.readOnly
     val topInset = with(density) { (safe.calculateTopPadding() + BarPad * 2 + BarHeight).toPx() }
     val bottomInset = with(density) {
-        if (showTools) (safe.calculateBottomPadding() + ToolsPad * 2 + ToolRowHeight + 8.dp + OptionsRowHeight).toPx()
-        else safe.calculateBottomPadding().toPx()
+        if (showTools) {
+            (safe.calculateBottomPadding() + ToolsPad * 2 + ToolRowHeight + 8.dp + OptionsRowHeight).toPx()
+        } else {
+            safe.calculateBottomPadding().toPx()
+        }
     }
     SideEffect { engine?.setInsets(topInset, bottomInset) }
 
     LaunchedEffect(ui.message) {
-        ui.message?.let { snackbar.showSnackbar(it); vm.message(null) }
+        ui.message?.let {
+            snackbar.showSnackbar(it)
+            vm.message(null)
+        }
     }
     LaunchedEffect(exported) {
         exported?.let { r ->
@@ -137,7 +141,12 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
         val e = engine
         when {
             ui.error != null -> ErrorState(ui.error ?: "", onBack, Modifier.align(Alignment.Center))
-            ui.loading || e == null -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = c.textSecondary, strokeWidth = 2.5.dp)
+            ui.loading || e == null -> CircularProgressIndicator(
+                Modifier.align(Alignment.Center).size(28.dp),
+                color = c.textSecondary,
+                strokeWidth = 2.5.dp,
+            )
+
             else -> CanvasView(e, Modifier.fillMaxSize())
         }
 
@@ -161,7 +170,11 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
 
         // status line under the top bar: one-time notice, then the zoom level
         Column(
-            Modifier.align(Alignment.TopCenter).padding(top = with(density) { topInset.toDp() }).padding(horizontal = 16.dp),
+            Modifier.align(Alignment.TopCenter).padding(
+                top = with(density) {
+                    topInset.toDp()
+                },
+            ).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -185,7 +198,14 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
             )
         }
 
-        SnSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { bottomInset.toDp() }))
+        SnSnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).padding(
+                bottom = with(density) {
+                    bottomInset.toDp()
+                },
+            ),
+        )
     }
 
     if (confirmDeletePage) {
@@ -195,7 +215,10 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
             message = "You can undo this.",
             actions = {
                 DialogAction("Cancel") { confirmDeletePage = false }
-                DialogAction("Delete", destructive = true) { confirmDeletePage = false; vm.deleteCurrentPage() }
+                DialogAction("Delete", destructive = true) {
+                    confirmDeletePage = false
+                    vm.deleteCurrentPage()
+                }
             },
         )
     }
@@ -203,7 +226,9 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
 
 private fun exportWarning(w: List<String>): String = when {
     "signature_invalidated" in w -> "Exported. The original PDF's digital signature no longer applies."
-    "rasterized" in w -> "Exported as page images: the PDF engine isn't available on this device, so text isn't selectable."
+    "rasterized" in w ->
+        "Exported as page images: the PDF engine isn't available on this device, so text isn't selectable."
+
     w.any { it.startsWith("glyphs_missing") } -> "Exported. Some text characters aren't in the bundled font."
     else -> "Exported with warnings: ${w.joinToString()}"
 }
@@ -223,14 +248,34 @@ private fun TopBar(
 ) {
     val c = Sn.colors
     var more by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f, fill = false).height(BarHeight).floating().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f, fill = false).height(BarHeight).floating().padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconBtn(Icons.Rounded.ArrowBackIosNew, "Back to library", onClick = onBack)
             Column(Modifier.padding(start = 2.dp, end = 14.dp)) {
-                Text(ui.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    ui.title.ifBlank {
+                        "Untitled"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (ui.pageCount > 0) {
                     val page = engine?.currentPage?.collectAsState()?.value ?: 0
-                    Text("Page ${page + 1} of ${ui.pageCount}", style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 1)
+                    Text(
+                        "Page ${page + 1} of ${ui.pageCount}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.textSecondary,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -248,11 +293,29 @@ private fun TopBar(
             Box {
                 IconBtn(Icons.Rounded.MoreHoriz, "More", onClick = { more = true })
                 SnMenu(expanded = more, onDismiss = { more = false }) {
-                    SnMenuItem("Add page after this one", Icons.AutoMirrored.Rounded.NoteAdd, enabled = !ui.readOnly) { more = false; onAddPage() }
-                    SnMenuItem("Rotate page", Icons.AutoMirrored.Rounded.RotateRight, enabled = !ui.readOnly) { more = false; onRotate() }
-                    SnMenuItem("Fit width", Icons.Rounded.FitScreen, enabled = engine != null) { more = false; engine?.resetZoom() }
+                    SnMenuItem("Add page after this one", Icons.AutoMirrored.Rounded.NoteAdd, enabled = !ui.readOnly) {
+                        more = false
+                        onAddPage()
+                    }
+                    SnMenuItem("Rotate page", Icons.AutoMirrored.Rounded.RotateRight, enabled = !ui.readOnly) {
+                        more = false
+                        onRotate()
+                    }
+                    SnMenuItem("Fit width", Icons.Rounded.FitScreen, enabled = engine != null) {
+                        more = false
+                        engine?.resetZoom()
+                    }
                     SnMenuDivider()
-                    SnMenuItem("Delete page", Icons.Rounded.DeleteOutline, destructive = true, enabled = !ui.readOnly && ui.pageCount > 1) { more = false; onDeletePage() }
+                    SnMenuItem(
+                        "Delete page",
+                        Icons.Rounded.DeleteOutline,
+                        destructive = true,
+                        enabled =
+                        !ui.readOnly && ui.pageCount > 1,
+                    ) {
+                        more = false
+                        onDeletePage()
+                    }
                 }
             }
         }
@@ -275,7 +338,9 @@ private fun ErrorState(message: String, onBack: () -> Unit, modifier: Modifier =
 private fun Notice(text: String, onDismiss: () -> Unit) {
     val c = Sn.colors
     Row(
-        Modifier.widthIn(max = 560.dp).floating(RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.widthIn(
+            max = 560.dp,
+        ).floating(RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = c.text)
@@ -290,7 +355,10 @@ private fun ZoomBadge(engine: CanvasEngine) {
     var visible by remember { mutableStateOf(false) }
     val seen = remember { intArrayOf(-1) } // skip the first value: no badge just for opening the notebook
     LaunchedEffect(zoom) {
-        if (seen[0] == -1) { seen[0] = zoom; return@LaunchedEffect }
+        if (seen[0] == -1) {
+            seen[0] = zoom
+            return@LaunchedEffect
+        }
         // shown while zooming, gone shortly after (restarts on every change, so it stays up mid-pinch)
         visible = true
         delay(1200)
@@ -304,7 +372,9 @@ private fun ZoomBadge(engine: CanvasEngine) {
     ) {
         Text(
             "$zoom%",
-            Modifier.clip(CircleShape).background(c.inverse).pressable(label = "Fit width") { engine.resetZoom() }.padding(horizontal = 12.dp, vertical = 5.dp),
+            Modifier.clip(CircleShape).background(c.inverse).pressable(label = "Fit width") {
+                engine.resetZoom()
+            }.padding(horizontal = 12.dp, vertical = 5.dp),
             color = c.onInverse,
             style = MaterialTheme.typography.labelMedium,
         )
@@ -314,7 +384,11 @@ private fun ZoomBadge(engine: CanvasEngine) {
 /** Tool row, with the active tool's options in a smaller pill above it (fits phones without sideways scrolling). */
 @Composable
 private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.widthIn(max = 640.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier.widthIn(max = 640.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         // the options pill cross-fades its contents and springs to the new width when the tool changes
         AnimatedContent(
             targetState = t.kind,
@@ -336,10 +410,18 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            IconBtn(Icons.Rounded.Draw, "Pen", selected = t.kind == ToolKind.Pen, size = 44.dp) { onChange(t.copy(kind = ToolKind.Pen)) }
-            IconBtn(Icons.Rounded.BorderColor, "Highlighter", selected = t.kind == ToolKind.Highlighter, size = 44.dp) { onChange(t.copy(kind = ToolKind.Highlighter)) }
-            IconBtn(EraserIcon, "Eraser", selected = t.kind == ToolKind.Eraser, size = 44.dp) { onChange(t.copy(kind = ToolKind.Eraser)) }
-            IconBtn(Icons.Rounded.Gesture, "Lasso select", selected = t.kind == ToolKind.Lasso, size = 44.dp) { onChange(t.copy(kind = ToolKind.Lasso)) }
+            IconBtn(Icons.Rounded.Draw, "Pen", selected = t.kind == ToolKind.Pen, size = 44.dp) {
+                onChange(t.copy(kind = ToolKind.Pen))
+            }
+            IconBtn(Icons.Rounded.BorderColor, "Highlighter", selected = t.kind == ToolKind.Highlighter, size = 44.dp) {
+                onChange(t.copy(kind = ToolKind.Highlighter))
+            }
+            IconBtn(EraserIcon, "Eraser", selected = t.kind == ToolKind.Eraser, size = 44.dp) {
+                onChange(t.copy(kind = ToolKind.Eraser))
+            }
+            IconBtn(Icons.Rounded.Gesture, "Lasso select", selected = t.kind == ToolKind.Lasso, size = 44.dp) {
+                onChange(t.copy(kind = ToolKind.Lasso))
+            }
             VDivider()
             IconBtn(
                 Icons.Rounded.TouchApp,
@@ -356,20 +438,39 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
     val c = Sn.colors
     when (kind) {
         ToolKind.Pen -> {
-            penColors.forEach { col -> Swatch(col, t.pen.color == col) { onChange(t.copy(pen = t.pen.copy(color = col))) } }
+            penColors.forEach { col ->
+                Swatch(col, t.pen.color == col) { onChange(t.copy(pen = t.pen.copy(color = col))) }
+            }
             VDivider()
-            penWidths.forEach { w -> WidthDot(w, t.pen.width == w, 1f, t.pen.color) { onChange(t.copy(pen = t.pen.copy(width = w))) } }
+            penWidths.forEach { w ->
+                WidthDot(w, t.pen.width == w, 1f, t.pen.color) { onChange(t.copy(pen = t.pen.copy(width = w))) }
+            }
         }
+
         ToolKind.Highlighter -> {
-            highlighterColors.forEach { col -> Swatch(col, t.highlighter.color == col) { onChange(t.copy(highlighter = t.highlighter.copy(color = col))) } }
+            highlighterColors.forEach { col ->
+                Swatch(col, t.highlighter.color == col) {
+                    onChange(t.copy(highlighter = t.highlighter.copy(color = col)))
+                }
+            }
             VDivider()
-            highlighterWidths.forEach { w -> WidthDot(w, t.highlighter.width == w, 0.25f, t.highlighter.color) { onChange(t.copy(highlighter = t.highlighter.copy(width = w))) } }
+            highlighterWidths.forEach { w ->
+                WidthDot(w, t.highlighter.width == w, 0.25f, t.highlighter.color) {
+                    onChange(t.copy(highlighter = t.highlighter.copy(width = w)))
+                }
+            }
         }
+
         ToolKind.Eraser -> {
-            Segmented(listOf("Stroke", "Partial"), if (t.pixelEraser) 1 else 0, Modifier.width(168.dp)) { onChange(t.copy(pixelEraser = it == 1)) }
+            Segmented(listOf("Stroke", "Partial"), if (t.pixelEraser) 1 else 0, Modifier.width(168.dp)) {
+                onChange(t.copy(pixelEraser = it == 1))
+            }
             VDivider()
-            eraserSizes.forEach { s -> WidthDot(s, t.eraserSize == s, 0.35f, null) { onChange(t.copy(eraserSize = s)) } }
+            eraserSizes.forEach { s ->
+                WidthDot(s, t.eraserSize == s, 0.35f, null) { onChange(t.copy(eraserSize = s)) }
+            }
         }
+
         ToolKind.Lasso -> Text(
             "Draw a loop around ink to select it",
             style = MaterialTheme.typography.labelMedium,
@@ -392,7 +493,11 @@ private fun Swatch(color: Long, selected: Boolean, onClick: () -> Unit) {
 private fun WidthDot(width: Float, selected: Boolean, visualScale: Float, color: Long?, onClick: () -> Unit) {
     val c = Sn.colors
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(if (selected) c.accentSoft else Color.Transparent).pressable(label = "Size", onClick = onClick),
+        Modifier.size(
+            36.dp,
+        ).clip(
+            CircleShape,
+        ).background(if (selected) c.accentSoft else Color.Transparent).pressable(label = "Size", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val d = (width * 2.2f * visualScale + 3f).coerceAtMost(22f)
@@ -406,26 +511,39 @@ private fun SelectionActions(engine: CanvasEngine, topInset: Float, bottomInset:
     val sel by engine.selection.collectAsState()
     val s: SelectionInfo = rememberLast(sel) ?: return
     AnimatedVisibility(visible = sel != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-    Row(
-        Modifier
-            .layout { measurable, constraints ->
-                val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val gap = 12.dp.roundToPx()
-                val w = constraints.maxWidth
-                val h = constraints.maxHeight
-                val x = ((s.left + s.right) / 2 - p.width / 2f).roundToInt().coerceIn(gap, (w - p.width - gap).coerceAtLeast(gap))
-                val above = s.top.roundToInt() - gap - p.height
-                val y = if (above >= topInset) above else (s.bottom.roundToInt() + gap).coerceAtMost((h - bottomInset - p.height).roundToInt()).coerceAtLeast(topInset.roundToInt())
-                layout(w, h) { p.place(x, y) }
+        Row(
+            Modifier
+                .layout { measurable, constraints ->
+                    val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val gap = 12.dp.roundToPx()
+                    val w = constraints.maxWidth
+                    val h = constraints.maxHeight
+                    val x = ((s.left + s.right) / 2 - p.width / 2f).roundToInt().coerceIn(
+                        gap,
+                        (w - p.width - gap).coerceAtLeast(gap),
+                    )
+                    val above = s.top.roundToInt() - gap - p.height
+                    val y = if (above >=
+                        topInset
+                    ) {
+                        above
+                    } else {
+                        (s.bottom.roundToInt() + gap).coerceAtMost(
+                            (h - bottomInset - p.height).roundToInt(),
+                        ).coerceAtLeast(topInset.roundToInt())
+                    }
+                    layout(w, h) { p.place(x, y) }
+                }
+                .floating()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = Sn.colors.danger) {
+                engine.deleteSelection()
             }
-            .floating()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = Sn.colors.danger) { engine.deleteSelection() }
-        penColors.take(4).forEach { col -> Swatch(col, false) { engine.recolorSelection(col) } }
-        VDivider()
-        PillButton("Done", style = PillStyle.Plain) { engine.clearSelection() }
-    }
+            penColors.take(4).forEach { col -> Swatch(col, false) { engine.recolorSelection(col) } }
+            VDivider()
+            PillButton("Done", style = PillStyle.Plain) { engine.clearSelection() }
+        }
     }
 }

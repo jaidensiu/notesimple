@@ -34,27 +34,39 @@ internal actual val LibraryBottomGestureInsets: WindowInsets
 actual fun rememberPdfPicker(onPicked: (List<PickedFile>) -> Unit, onError: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            // the core needs a real file path: copy each document into our cache (removed after import)
-            val files = withContext(Dispatchers.IO) {
-                uris.mapNotNull { uri ->
-                    runCatching {
-                        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                            if (c.moveToFirst()) c.getString(0) else null
-                        } ?: "Document.pdf"
-                        val dir = File(context.cacheDir, "import").apply { mkdirs() }
-                        val out = File(dir, "${System.nanoTime()}.pdf")
-                        context.contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
-                            ?: error("can't read $name")
-                        PickedFile(out.absolutePath, name)
-                    }.onFailure { e -> withContext(Dispatchers.Main) { onError("Couldn't read the file: ${e.message}") } }.getOrNull()
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+            if (uris.isEmpty()) return@rememberLauncherForActivityResult
+            scope.launch {
+                // the core needs a real file path: copy each document into our cache (removed after import)
+                val files = withContext(Dispatchers.IO) {
+                    uris.mapNotNull { uri ->
+                        runCatching {
+                            val name =
+                                context.contentResolver.query(
+                                    uri,
+                                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                                    null,
+                                    null,
+                                    null,
+                                )?.use { c ->
+                                    if (c.moveToFirst()) c.getString(0) else null
+                                } ?: "Document.pdf"
+                            val dir = File(context.cacheDir, "import").apply { mkdirs() }
+                            val out = File(dir, "${System.nanoTime()}.pdf")
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                out.outputStream().use { input.copyTo(it) }
+                            }
+                                ?: error("can't read $name")
+                            PickedFile(out.absolutePath, name)
+                        }.onFailure { e ->
+                            withContext(Dispatchers.Main) { onError("Couldn't read the file: ${e.message}") }
+                        }.getOrNull()
+                    }
                 }
+                onPicked(files)
             }
-            onPicked(files)
         }
-    }
     return remember(launcher) { { launcher.launch(arrayOf("application/pdf")) } }
 }
 

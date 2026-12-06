@@ -32,6 +32,7 @@ import kotlin.math.pow
 interface CanvasHost {
     /** Redraw soon (next vsync). Not named `invalidate`: that would override View.invalidate() on Android. */
     fun requestRender()
+
     /** Call [CanvasEngine.animate] every frame until it returns false. */
     fun startAnimation()
 }
@@ -48,7 +49,10 @@ class CanvasEngine(
     private val onError: (String, Throwable) -> Unit,
 ) {
     var host: CanvasHost? = null
-        set(v) { field = v; v?.requestRender() }
+        set(v) {
+            field = v
+            v?.requestRender()
+        }
 
     // ---------------------------------------------------------------- layout (document space, points)
     private class Slot(val info: PageInfo, val x: Float, val y: Float)
@@ -70,6 +74,7 @@ class CanvasEngine(
     private var viewW = 0f
     private var viewH = 0f
     private var density = 1f
+
     /** View px per point. */
     var zoom = 1f
         private set
@@ -94,17 +99,19 @@ class CanvasEngine(
             field = v
             host?.requestRender()
         }
+
     /** Called when a stylus is seen for the first time, so the UI can reflect the switch to stylus-only. */
     var onStylusDetected: (() -> Unit)? = null
     private var stylusSeen = false
-
 
     fun setViewSize(w: Float, h: Float, density: Float) {
         if (w <= 0 || h <= 0) return
         val firstLayout = viewW == 0f
         // keep the same content at the top-left across rotations / split-view resizes
         val relZoom = if (firstLayout) 1f else zoom / fitZoom
-        viewW = w; viewH = h; this.density = density
+        viewW = w
+        viewH = h
+        this.density = density
         zoom = (fitZoom * relZoom).coerceIn(minZoom, maxZoom)
         if (firstLayout && initialPage >= 0) scrollToPage(initialPage) else clamp()
         host?.requestRender()
@@ -118,14 +125,20 @@ class CanvasEngine(
         if (top == insetTop && bottom == insetBottom) return
         // keep what's on screen in place relative to the top bar
         if (zoom > 0f) oy -= (top - insetTop) / zoom
-        insetTop = top; insetBottom = bottom
+        insetTop = top
+        insetBottom = bottom
         clamp()
         host?.requestRender()
     }
 
     /** ARGB behind the pages (follows the app theme). */
     var background: Long = BACKGROUND
-        set(v) { if (v != field) { field = v; host?.requestRender() } }
+        set(v) {
+            if (v != field) {
+                field = v
+                host?.requestRender()
+            }
+        }
 
     fun restorePosition(page: Int, zoomRel: Float) {
         initialPage = page.coerceIn(0, max(0, slots.size - 1))
@@ -169,7 +182,9 @@ class CanvasEngine(
     private fun slotAt(vx: Float, vy: Float): Slot? {
         val dx = ox + vx / zoom
         val dy = oy + vy / zoom
-        return slots.firstOrNull { dx >= it.x && dx <= it.x + it.info.width && dy >= it.y && dy <= it.y + it.info.height }
+        return slots.firstOrNull {
+            dx >= it.x && dx <= it.x + it.info.width && dy >= it.y && dy <= it.y + it.info.height
+        }
     }
 
     private fun slotById(id: String) = slots.firstOrNull { it.info.id == id }
@@ -190,10 +205,12 @@ class CanvasEngine(
     private fun levelFor(z: Float) = ceil(2 * ln(z.toDouble()) / ln(2.0) - 1e-4).toInt().coerceIn(-8, 10)
     private fun scaleOf(level: Int) = 2.0.pow(level / 2.0).toFloat()
 
-    /** Local render epoch per page: bumps when what the core draws changes without a core revision (hiding a dragged selection). */
+    /** Bumps when rendering changes without a core revision, such as when hiding a dragged selection. */
     private val epochs = HashMap<String, Long>()
     private fun effRev(s: Slot) = (s.info.rev shl 20) + (epochs[s.info.id] ?: 0L)
-    private fun bumpEpoch(page: String) { epochs[page] = (epochs[page] ?: 0L) + 1 }
+    private fun bumpEpoch(page: String) {
+        epochs[page] = (epochs[page] ?: 0L) + 1
+    }
 
     private fun requestTile(key: TileKey, slot: Slot, wanted: MutableSet<TileKey>) {
         wanted += key
@@ -219,7 +236,7 @@ class CanvasEngine(
                         failed[key] = rev
                         if (reportedFailures.add(page)) {
                             val n = slots.indexOfFirst { it.info.id == page } + 1
-                            onError("Couldn't render page $n", IllegalStateException("tile ${key} failed in the core"))
+                            onError("Couldn't render page $n", IllegalStateException("tile $key failed in the core"))
                         }
                     } else if (slotById(page) == null) {
                         img.recycle() // page was deleted while this tile rendered
@@ -288,20 +305,36 @@ class CanvasEngine(
         floating?.let { fl ->
             val s = slotById(fl.page)
             val d = drag
-            if (s == null || (d == null && fl.until != Long.MAX_VALUE && effRev(s) >= fl.until && fl.page in freshPages)) {
+            if (s == null ||
+                (d == null && fl.until != Long.MAX_VALUE && effRev(s) >= fl.until && fl.page in freshPages)
+            ) {
                 fl.image.recycle()
                 floating = null
                 dropDelta = null
             } else if (d != null || dropDelta != null) {
                 val dx = d?.dx ?: dropDelta!![0]
                 val dy = d?.dy ?: dropDelta!![1]
-                f.floating = TileDraw("floating", fl.image, viewX(s, fl.b[0] + dx), viewY(s, fl.b[1] + dy), viewX(s, fl.b[2] + dx), viewY(s, fl.b[3] + dy))
+                f.floating =
+                    TileDraw(
+                        "floating",
+                        fl.image,
+                        viewX(s, fl.b[0] + dx),
+                        viewY(s, fl.b[1] + dy),
+                        viewX(s, fl.b[2] + dx),
+                        viewY(
+                            s,
+                            fl.b[3] + dy,
+                        ),
+                    )
             }
         }
         lasso?.let { l ->
             val s = slotById(l.page) ?: return@let
             val out = FloatArray(l.size)
-            for (i in 0 until l.size step 2) { out[i] = viewX(s, l.pts[i]); out[i + 1] = viewY(s, l.pts[i + 1]) }
+            for (i in 0 until l.size step 2) {
+                out[i] = viewX(s, l.pts[i])
+                out[i + 1] = viewY(s, l.pts[i + 1])
+            }
             f.lasso = out
         }
         _selection.value?.let { sel ->
@@ -314,28 +347,45 @@ class CanvasEngine(
     }
 
     /** Adds the tiles of [level] covering the visible part of a page. Returns true if all are current. */
-    private fun tilesFor(s: Slot, level: Int, l: Float, t: Float, r: Float, b: Float, wanted: MutableSet<TileKey>?, pd: PageDraw?, request: Boolean, clip: Boolean = true): Boolean {
+    private fun tilesFor(
+        s: Slot,
+        level: Int,
+        l: Float,
+        t: Float,
+        r: Float,
+        b: Float,
+        wanted: MutableSet<TileKey>?,
+        pd: PageDraw?,
+        request: Boolean,
+        clip: Boolean = true,
+    ): Boolean {
         val sc = scaleOf(level)
         val pw = ceil(s.info.width * sc).toInt()
         val ph = ceil(s.info.height * sc).toInt()
         val k = sc / zoom // page px per view px
-        val visL = if (clip) max(l, 0f) else l; val visR = if (clip) min(r, viewW) else r
-        val visT = if (clip) max(t, 0f) else t; val visB = if (clip) min(b, viewH) else b
+        val visL = if (clip) max(l, 0f) else l
+        val visR = if (clip) min(r, viewW) else r
+        val visT = if (clip) max(t, 0f) else t
+        val visB = if (clip) min(b, viewH) else b
         if (visR <= visL || visB <= visT) return true
         val tx0 = max(0, floor((visL - l) * k / TILE).toInt())
         val tx1 = min((pw - 1) / TILE, floor((visR - l) * k / TILE).toInt())
         val ty0 = max(0, floor((visT - t) * k / TILE).toInt())
         val ty1 = min((ph - 1) / TILE, floor((visB - t) * k / TILE).toInt())
         var fresh = true
-        for (ty in ty0..ty1) for (tx in tx0..tx1) {
-            val key = TileKey(s.info.id, level, tx, ty)
-            if (request && wanted != null) requestTile(key, s, wanted)
-            val tile = cache.peek(key)
-            if (tile == null || tile.rev < effRev(s)) fresh = false
-            if (tile != null && pd != null) {
-                val x0 = tx * TILE; val y0 = ty * TILE
-                val x1 = min(pw, x0 + TILE); val y1 = min(ph, y0 + TILE)
-                pd.tiles += TileDraw(key.toString(), tile.image, l + x0 / k, t + y0 / k, l + x1 / k, t + y1 / k)
+        for (ty in ty0..ty1) {
+            for (tx in tx0..tx1) {
+                val key = TileKey(s.info.id, level, tx, ty)
+                if (request && wanted != null) requestTile(key, s, wanted)
+                val tile = cache.peek(key)
+                if (tile == null || tile.rev < effRev(s)) fresh = false
+                if (tile != null && pd != null) {
+                    val x0 = tx * TILE
+                    val y0 = ty * TILE
+                    val x1 = min(pw, x0 + TILE)
+                    val y1 = min(ph, y0 + TILE)
+                    pd.tiles += TileDraw(key.toString(), tile.image, l + x0 / k, t + y0 / k, l + x1 / k, t + y1 / k)
+                }
             }
         }
         return fresh
@@ -343,13 +393,29 @@ class CanvasEngine(
 
     // ---------------------------------------------------------------- ink
     /** A committed stroke drawn until its page's tiles include it. [parts] are encoded polygon lists. */
-    private class Ink(val page: String, val color: Long, val multiply: Boolean, val parts: List<FloatArray>, var rev: Long = Long.MAX_VALUE)
+    private class Ink(
+        val page: String,
+        val color: Long,
+        val multiply: Boolean,
+        val parts: List<FloatArray>,
+        var rev: Long = Long.MAX_VALUE,
+    )
 
     /**
      * The stroke being drawn. Its outline comes from the core's incremental outliner: polygons that can no
      * longer change are kept in [frozen] (drawn from cache by the native views), only [tail] is replaced per event.
      */
-    private class Wet(val page: String, val pointer: Int, val tool: Tool, val color: Long, val width: Float, val pressure: Boolean, val multiply: Boolean, val start: Long, val handle: Long) {
+    private class Wet(
+        val page: String,
+        val pointer: Int,
+        val tool: Tool,
+        val color: Long,
+        val width: Float,
+        val pressure: Boolean,
+        val multiply: Boolean,
+        val start: Long,
+        val handle: Long,
+    ) {
         var pts = FloatArray(256)
         var n = 0
         var fed = 0
@@ -357,9 +423,13 @@ class CanvasEngine(
         var tail: FloatArray? = null
         fun add(x: Float, y: Float, p: Float, t: Float) {
             if (n * 4 + 4 > pts.size) pts = pts.copyOf(pts.size * 2)
-            pts[n * 4] = x; pts[n * 4 + 1] = y; pts[n * 4 + 2] = p; pts[n * 4 + 3] = t
+            pts[n * 4] = x
+            pts[n * 4 + 1] = y
+            pts[n * 4 + 2] = p
+            pts[n * 4 + 3] = t
             n++
         }
+
         fun parts(): List<FloatArray> = tail?.let { frozen + it } ?: frozen.toList()
     }
 
@@ -369,12 +439,24 @@ class CanvasEngine(
     private fun startInk(s: Slot, id: Int, kind: PointerKind, x: Float, y: Float, p: Float, t: Long) {
         val style = if (tools.kind == ToolKind.Highlighter) tools.highlighter else tools.pen
         val pressure = kind == PointerKind.Stylus && style.tool != Tool.Highlighter
-        val handle = NativeCore.inkBegin(floatArrayOf(style.tool.code.toFloat(), style.width, if (pressure) 1f else 0f, SMOOTHING))
+        val handle = NativeCore.inkBegin(
+            floatArrayOf(style.tool.code.toFloat(), style.width, if (pressure) 1f else 0f, SMOOTHING),
+        )
         if (handle == 0L) {
             onError("Couldn't start the stroke", IllegalStateException("ink outliner rejected its parameters"))
             return
         }
-        val w = Wet(s.info.id, id, style.tool, style.color, style.width, pressure, style.tool == Tool.Highlighter, t, handle)
+        val w = Wet(
+            s.info.id,
+            id,
+            style.tool,
+            style.color,
+            style.width,
+            pressure,
+            style.tool == Tool.Highlighter,
+            t,
+            handle,
+        )
         wet = w
         w.add(toPageX(s, x), toPageY(s, y), pressureOf(kind, p), 0f)
         updateWet(w, null, 0)
@@ -384,7 +466,15 @@ class CanvasEngine(
         val s = slotById(w.page) ?: return
         var i = 0
         while (i + 3 < samples.size) {
-            w.add(toPageX(s, samples[i]), toPageY(s, samples[i + 1]), pressureOf(kind, samples[i + 2]), (samples[i + 3].toLong() - w.start).toFloat())
+            w.add(
+                toPageX(s, samples[i]),
+                toPageY(s, samples[i + 1]),
+                pressureOf(kind, samples[i + 2]),
+                (
+                    samples[i + 3].toLong() -
+                        w.start
+                    ).toFloat(),
+            )
             i += 4
         }
         var pred: FloatArray? = null
@@ -425,7 +515,11 @@ class CanvasEngine(
     private fun endInk(commit: Boolean) {
         val w = wet ?: return
         wet = null
-        if (!commit || w.n == 0) { NativeCore.inkFree(w.handle); host?.requestRender(); return }
+        if (!commit || w.n == 0) {
+            NativeCore.inkFree(w.handle)
+            host?.requestRender()
+            return
+        }
         updateWet(w, null, 0) // final tail, without predictions
         NativeCore.inkFree(w.handle)
         val ink = Ink(w.page, w.color, w.multiply, w.parts())
@@ -434,7 +528,10 @@ class CanvasEngine(
         val raw = toBase(slot.info, w.pts.copyOf(w.n * 4), stride = 4)
         scope.launch {
             try {
-                val ch = session.addStroke(w.page, StrokeInput(w.tool.wire, w.color, w.width, w.pressure, SMOOTHING, raw))
+                val ch = session.addStroke(
+                    w.page,
+                    StrokeInput(w.tool.wire, w.color, w.width, w.pressure, SMOOTHING, raw),
+                )
                 ink.rev = ch.revs[w.page] ?: 0
             } catch (e: Throwable) {
                 pending.remove(ink)
@@ -452,27 +549,38 @@ class CanvasEngine(
         return InkDraw(w.parts(), w.color, w.multiply, viewX(s, 0f), viewY(s, 0f), zoom)
     }
 
-    private fun pressureOf(kind: PointerKind, p: Float) = if (kind == PointerKind.Stylus || kind == PointerKind.StylusEraser) p.coerceIn(0.05f, 1f) else 0.5f
+    private fun pressureOf(kind: PointerKind, p: Float) = if (kind == PointerKind.Stylus ||
+        kind == PointerKind.StylusEraser
+    ) {
+        p.coerceIn(0.05f, 1f)
+    } else {
+        0.5f
+    }
 
     // ---------------------------------------------------------------- eraser
     private class EraseState(val page: String, val pointer: Int) {
         val buf = ArrayList<Float>()
         var lastSent = 0L
     }
+
     private var erasing: EraseState? = null
     private var eraserCursor: FloatArray? = null
     private var eraseChain: Job? = null
 
     private fun eraseAt(e: EraseState, s: Slot, vx: Float, vy: Float, t: Long, force: Boolean) {
-        e.buf += toPageX(s, vx); e.buf += toPageY(s, vy)
+        e.buf += toPageX(s, vx)
+        e.buf += toPageY(s, vy)
         eraserCursor = floatArrayOf(vx, vy, tools.eraserSize * zoom)
         host?.requestRender()
         if (!force && t - e.lastSent < ERASE_BATCH_MS) return
         e.lastSent = t
         // keep the last point so consecutive batches connect
         val path = toBase(s.info, e.buf.toFloatArray(), stride = 2)
-        val lastX = e.buf[e.buf.size - 2]; val lastY = e.buf[e.buf.size - 1]
-        e.buf.clear(); e.buf += lastX; e.buf += lastY
+        val lastX = e.buf[e.buf.size - 2]
+        val lastY = e.buf[e.buf.size - 1]
+        e.buf.clear()
+        e.buf += lastX
+        e.buf += lastY
         val prev = eraseChain
         val pixel = tools.pixelEraser
         val radius = tools.eraserSize
@@ -493,13 +601,19 @@ class CanvasEngine(
         var size = 0
         fun add(x: Float, y: Float) {
             if (size + 2 > pts.size) pts = pts.copyOf(pts.size * 2)
-            pts[size++] = x; pts[size++] = y
+            pts[size++] = x
+            pts[size++] = y
         }
     }
-    private class Drag(val pointer: Int, val startX: Float, val startY: Float, val page: String) { var dx = 0f; var dy = 0f }
+
+    private class Drag(val pointer: Int, val startX: Float, val startY: Float, val page: String) {
+        var dx = 0f
+        var dy = 0f
+    }
 
     private var lasso: Lasso? = null
     private var drag: Drag? = null
+
     /** Selection bounds in page display points. */
     private var selBounds: FloatArray? = null
 
@@ -526,7 +640,14 @@ class CanvasEngine(
     private fun selectionInView(page: String, b: FloatArray): SelectionInfo? {
         val s = slotById(page) ?: return null
         val pad = 6f
-        return SelectionInfo(page, _selection.value?.ids ?: emptyList(), viewX(s, b[0]) - pad, viewY(s, b[1]) - pad, viewX(s, b[2]) + pad, viewY(s, b[3]) + pad)
+        return SelectionInfo(
+            page,
+            _selection.value?.ids ?: emptyList(),
+            viewX(s, b[0]) - pad,
+            viewY(s, b[1]) - pad,
+            viewX(s, b[2]) + pad,
+            viewY(s, b[3]) + pad,
+        )
     }
 
     fun clearSelection() {
@@ -540,19 +661,30 @@ class CanvasEngine(
         val sel = _selection.value ?: return
         clearSelection()
         scope.launch {
-            try { session.deleteObjects(sel.page, sel.ids) } catch (e: Throwable) { onError("Couldn't delete", e) }
+            try {
+                session.deleteObjects(sel.page, sel.ids)
+            } catch (e: Throwable) {
+                onError("Couldn't delete", e)
+            }
         }
     }
 
     fun recolorSelection(color: Long) {
         val sel = _selection.value ?: return
         scope.launch {
-            try { session.recolor(sel.page, sel.ids, color) } catch (e: Throwable) { onError("Couldn't recolor", e) }
+            try {
+                session.recolor(sel.page, sel.ids, color)
+            } catch (e: Throwable) {
+                onError("Couldn't recolor", e)
+            }
         }
     }
 
-    /** The dragged selection rendered alone, in page display points; drawn until the page's tiles catch up after the drop. */
-    private class Floating(val page: String, val b: FloatArray, val image: PlatformImage) { var until = Long.MAX_VALUE }
+    /** The dragged selection in page display points, drawn until the page's tiles catch up after the drop. */
+    private class Floating(val page: String, val b: FloatArray, val image: PlatformImage) {
+        var until = Long.MAX_VALUE
+    }
+
     private var floating: Floating? = null
     private var dropDelta: FloatArray? = null
     private var dragPrep: Job? = null
@@ -560,7 +692,9 @@ class CanvasEngine(
     /** Hides the selection from tiles and renders it once, so dragging shows the real ink, not just a box. */
     private fun beginDragPreview(sel: SelectionInfo) {
         val b = selBounds ?: return
-        floating?.image?.recycle(); floating = null; dropDelta = null
+        floating?.image?.recycle()
+        floating = null
+        dropDelta = null
         val prev = dragPrep
         val z = zoom
         dragPrep = scope.launch {
@@ -569,14 +703,27 @@ class CanvasEngine(
                 session.hide(sel.page, sel.ids)
                 bumpEpoch(sel.page)
                 val pad = 4f
-                val l = b[0] - pad; val t = b[1] - pad; val r = b[2] + pad; val bt = b[3] + pad
+                val l = b[0] - pad
+                val t = b[1] - pad
+                val r = b[2] + pad
+                val bt = b[3] + pad
                 val sc = min(z, MAX_FLOAT_PX / max(r - l, bt - t))
-                val x0 = floor(l * sc); val y0 = floor(t * sc)
+                val x0 = floor(l * sc)
+                val y0 = floor(t * sc)
                 val w = ceil((r - l) * sc).toInt().coerceAtLeast(1)
                 val h = ceil((bt - t) * sc).toInt().coerceAtLeast(1)
-                val img = withContext(NonCancellable + renderDispatcher) { NativeCore.renderTile(session.id, sel.page, sc, x0, y0, w, h, FLAG_SELECTION) }
-                if (img == null) onError("Couldn't show the selection while moving", IllegalStateException("selection render failed"))
-                else floating = Floating(sel.page, floatArrayOf(x0 / sc, y0 / sc, (x0 + w) / sc, (y0 + h) / sc), img)
+                val img =
+                    withContext(NonCancellable + renderDispatcher) {
+                        NativeCore.renderTile(session.id, sel.page, sc, x0, y0, w, h, FLAG_SELECTION)
+                    }
+                if (img == null) {
+                    onError(
+                        "Couldn't show the selection while moving",
+                        IllegalStateException("selection render failed"),
+                    )
+                } else {
+                    floating = Floating(sel.page, floatArrayOf(x0 / sc, y0 / sc, (x0 + w) / sc, (y0 + h) / sc), img)
+                }
             } catch (e: Throwable) {
                 onError("Couldn't prepare the selection for moving", e)
             }
@@ -622,6 +769,7 @@ class CanvasEngine(
 
     // ---------------------------------------------------------------- gestures
     private class Ptr(val kind: PointerKind, var x: Float, var y: Float, val downX: Float, val downY: Float)
+
     private val ptrs = HashMap<Int, Ptr>()
     private var pinch: FloatArray? = null // startDist, startZoom, docX, docY
     private var panLast: FloatArray? = null
@@ -633,7 +781,8 @@ class CanvasEngine(
     private var flingLast = -1L
 
     /**
-     * Feed one pointer's event. [samples] is x, y, pressure, eventTimeMs per coalesced/historical sample (last = current).
+     * Feed one pointer event. [samples] holds x, y, pressure, and eventTimeMs for each coalesced or historical sample.
+     * The last sample is current.
      * [predicted] uses the same layout and is drawn but never stored.
      */
     fun pointer(id: Int, action: PointerAction, kind: PointerKind, samples: FloatArray, predicted: FloatArray? = null) {
@@ -658,36 +807,58 @@ class CanvasEngine(
         if (isStylusKind(kind)) {
             if (!stylusSeen) {
                 stylusSeen = true
-                if (tools.fingerDraws) { tools = tools.copy(fingerDraws = false); onStylusDetected?.invoke() }
+                if (tools.fingerDraws) {
+                    tools = tools.copy(fingerDraws = false)
+                    onStylusDetected?.invoke()
+                }
             }
             // stylus wins: abandon any finger gesture (palm on screen)
-            if (ptrs.isNotEmpty()) { cancelAll(); ptrs.clear() }
+            if (ptrs.isNotEmpty()) {
+                cancelAll()
+                ptrs.clear()
+            }
         } else if (stylusActive()) {
             return // palm rejection
         }
         val fingerCount = ptrs.values.count { !isStylusKind(it.kind) } + if (isStylusKind(kind)) 0 else 1
         ptrs[id] = Ptr(kind, x, y, x, y)
-        if (ptrs.size == 1) { gestureStart = t; gestureMaxFingers = 0; gestureMoved = false }
+        if (ptrs.size == 1) {
+            gestureStart = t
+            gestureMaxFingers = 0
+            gestureMoved = false
+        }
         if (!isStylusKind(kind)) gestureMaxFingers = max(gestureMaxFingers, fingerCount)
 
         if (fingerCount >= 2) {
             // second finger: whatever the first one started becomes a pinch
             endInk(commit = false)
-            erasing = null; eraserCursor = null
-            lasso = null; drag?.let { finishDrag(it, commit = false) }
+            erasing = null
+            eraserCursor = null
+            lasso = null
+            drag?.let { finishDrag(it, commit = false) }
             startPinch()
             return
         }
         val draws = isStylusKind(kind) || kind == PointerKind.Mouse || tools.fingerDraws
-        if (!draws) { startPan(x, y, t); return }
+        if (!draws) {
+            startPan(x, y, t)
+            return
+        }
         val s = slotAt(x, y)
         // a selection takes precedence: drag it, or tap outside to dismiss
         val sel = _selection.value
         if (sel != null) {
-            if (x in sel.left..sel.right && y in sel.top..sel.bottom) { drag = Drag(id, x, y, sel.page); beginDragPreview(sel); return }
+            if (x in sel.left..sel.right && y in sel.top..sel.bottom) {
+                drag = Drag(id, x, y, sel.page)
+                beginDragPreview(sel)
+                return
+            }
             clearSelection()
         }
-        if (s == null) { if (!isStylusKind(kind)) startPan(x, y, t); return }
+        if (s == null) {
+            if (!isStylusKind(kind)) startPan(x, y, t)
+            return
+        }
         val eraser = kind == PointerKind.StylusEraser || tools.kind == ToolKind.Eraser
         when {
             eraser -> {
@@ -697,17 +868,33 @@ class CanvasEngine(
                 eraseChain = scope.launch { runCatching { session.gesture(true) } }
                 eraseAt(e, s, x, y, t, force = false)
             }
+
             tools.kind == ToolKind.Lasso -> lasso = Lasso(s.info.id, id).also { it.add(toPageX(s, x), toPageY(s, y)) }
             else -> startInk(s, id, kind, x, y, p, t)
         }
     }
 
-    private fun move(id: Int, kind: PointerKind, x: Float, y: Float, t: Long, samples: FloatArray, predicted: FloatArray?) {
+    private fun move(
+        id: Int,
+        kind: PointerKind,
+        x: Float,
+        y: Float,
+        t: Long,
+        samples: FloatArray,
+        predicted: FloatArray?,
+    ) {
         val ptr = ptrs[id] ?: return
-        ptr.x = x; ptr.y = y
+        ptr.x = x
+        ptr.y = y
         if (hypot(x - ptr.downX, y - ptr.downY) > TOUCH_SLOP_DP * density) gestureMoved = true
-        pinch?.let { updatePinch(); return }
-        wet?.takeIf { it.pointer == id }?.let { moveInk(it, kind, samples, predicted); return }
+        pinch?.let {
+            updatePinch()
+            return
+        }
+        wet?.takeIf { it.pointer == id }?.let {
+            moveInk(it, kind, samples, predicted)
+            return
+        }
         erasing?.takeIf { it.pointer == id }?.let { e ->
             val s = slotById(e.page) ?: return
             eraseAt(e, s, x, y, t, force = false)
@@ -720,14 +907,16 @@ class CanvasEngine(
             return
         }
         drag?.takeIf { it.pointer == id }?.let { d ->
-            d.dx = (x - d.startX) / zoom; d.dy = (y - d.startY) / zoom
+            d.dx = (x - d.startX) / zoom
+            d.dy = (y - d.startY) / zoom
             host?.requestRender()
             return
         }
         panLast?.let { last ->
             ox -= (x - last[0]) / zoom
             oy -= (y - last[1]) / zoom
-            last[0] = x; last[1] = y
+            last[0] = x
+            last[1] = y
             velocity.addLast(floatArrayOf(t.toFloat(), x, y))
             while (velocity.size > 2 && t - velocity.first()[0] > 100) velocity.removeFirst()
             clamp()
@@ -738,7 +927,10 @@ class CanvasEngine(
     private fun up(id: Int, x: Float, y: Float, t: Long, commit: Boolean) {
         val ptr = ptrs.remove(id) ?: return
         if (pinch != null) {
-            if (ptrs.size >= 2) { startPinch(); return }
+            if (ptrs.size >= 2) {
+                startPinch()
+                return
+            }
             pinch = null
             if (ptrs.size == 1) {
                 val rest = ptrs.values.first()
@@ -752,10 +944,20 @@ class CanvasEngine(
             erasing = null
             eraserCursor = null
             val chain = eraseChain
-            scope.launch { chain?.join(); runCatching { session.gesture(false) } }
+            scope.launch {
+                chain?.join()
+                runCatching { session.gesture(false) }
+            }
             host?.requestRender()
         }
-        lasso?.takeIf { it.pointer == id }?.let { if (commit) finishLasso(it) else { lasso = null; host?.requestRender() } }
+        lasso?.takeIf { it.pointer == id }?.let {
+            if (commit) {
+                finishLasso(it)
+            } else {
+                lasso = null
+                host?.requestRender()
+            }
+        }
         drag?.takeIf { it.pointer == id }?.let { finishDrag(it, commit) }
         if (panLast != null && ptrs.isEmpty()) {
             panLast = null
@@ -773,7 +975,11 @@ class CanvasEngine(
         endInk(commit = false)
         erasing?.let { scope.launch { runCatching { session.gesture(false) } } }
         drag?.let { finishDrag(it, commit = false) }
-        erasing = null; eraserCursor = null; lasso = null; pinch = null; panLast = null
+        erasing = null
+        eraserCursor = null
+        lasso = null
+        pinch = null
+        panLast = null
         host?.requestRender()
     }
 
@@ -810,7 +1016,8 @@ class CanvasEngine(
 
     private fun startFling(t: Long) {
         if (velocity.size < 2) return
-        val a = velocity.first(); val b = velocity.last()
+        val a = velocity.first()
+        val b = velocity.last()
         val dt = b[0] - a[0]
         if (dt <= 0 || t - b[0] > 50) return
         val vx = (b[1] - a[1]) / dt
@@ -824,25 +1031,35 @@ class CanvasEngine(
     /** Advances fling scrolling; returns true while more frames are needed. */
     fun animate(nowMs: Long): Boolean {
         val f = fling ?: return false
-        if (flingLast < 0) { flingLast = nowMs; return true }
+        if (flingLast < 0) {
+            flingLast = nowMs
+            return true
+        }
         val dt = (nowMs - flingLast).toFloat().coerceIn(0f, 50f)
         flingLast = nowMs
-        val prevX = ox; val prevY = oy
+        val prevX = ox
+        val prevY = oy
         ox -= f[0] * dt / zoom
         oy -= f[1] * dt / zoom
         clamp()
         val decay = exp(-dt / 325f)
-        f[0] *= decay; f[1] *= decay
+        f[0] *= decay
+        f[1] *= decay
         host?.requestRender()
         val stuck = prevX == ox && prevY == oy
-        if (stuck || hypot(f[0], f[1]) < 0.02f) { fling = null; return false }
+        if (stuck || hypot(f[0], f[1]) < 0.02f) {
+            fling = null
+            return false
+        }
         return true
     }
 
     /** Mouse wheel / trackpad scroll in view px. */
     fun scrollBy(dx: Float, dy: Float) {
-        ox += dx / zoom; oy += dy / zoom
-        clamp(); host?.requestRender()
+        ox += dx / zoom
+        oy += dy / zoom
+        clamp()
+        host?.requestRender()
     }
 
     fun undo() {
@@ -874,14 +1091,27 @@ class CanvasEngine(
     /** Converts display-space points (x, y at [stride]) to base space in a new array. */
     private fun toBase(p: PageInfo, a: FloatArray, stride: Int): FloatArray {
         if (p.rotation % 360 == 0) return a
-        val bw = baseW(p); val bh = baseH(p)
+        val bw = baseW(p)
+        val bh = baseH(p)
         var i = 0
         while (i + 1 < a.size) {
-            val dx = a[i]; val dy = a[i + 1]
+            val dx = a[i]
+            val dy = a[i + 1]
             when (p.rotation % 360) {
-                90 -> { a[i] = dy; a[i + 1] = bh - dx }
-                180 -> { a[i] = bw - dx; a[i + 1] = bh - dy }
-                270 -> { a[i] = bw - dy; a[i + 1] = dx }
+                90 -> {
+                    a[i] = dy
+                    a[i + 1] = bh - dx
+                }
+
+                180 -> {
+                    a[i] = bw - dx
+                    a[i + 1] = bh - dy
+                }
+
+                270 -> {
+                    a[i] = bw - dy
+                    a[i + 1] = dx
+                }
             }
             i += stride
         }
@@ -889,7 +1119,8 @@ class CanvasEngine(
     }
 
     private fun baseToDisplay(p: PageInfo, x: Float, y: Float): Pair<Float, Float> {
-        val bw = baseW(p); val bh = baseH(p)
+        val bw = baseW(p)
+        val bh = baseH(p)
         return when (p.rotation % 360) {
             90 -> (bh - y) to x
             180 -> (bw - x) to (bh - y)
@@ -919,7 +1150,9 @@ class CanvasEngine(
                 try {
                     val oldRotation = slots.associate { it.info.id to it.info.rotation }
                     for (p in st.pages) if (oldRotation[p.id]?.let { it != p.rotation } == true) cache.removePage(p.id)
-                    if (st.pages.map { it.id to it.width to it.height } != slots.map { it.info.id to it.info.width to it.info.height }) {
+                    if (st.pages.map { it.id to it.width to it.height } !=
+                        slots.map { it.info.id to it.info.width to it.info.height }
+                    ) {
                         layout(st.pages)
                         clamp()
                     } else {
@@ -945,6 +1178,7 @@ class CanvasEngine(
         const val TAP_MS = 300L
         const val ERASE_BATCH_MS = 40L
         private val EMPTY = FloatArray(0)
+
         /** Core tile flag: render only the objects hidden with `nb.hide`, on transparent. */
         private const val FLAG_SELECTION = 4
         private const val MAX_FLOAT_PX = 2048f

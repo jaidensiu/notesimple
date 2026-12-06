@@ -20,7 +20,10 @@ val fetchPdfium = tasks.register<Exec>("fetchPdfium") {
     commandLine(rootProject.file("scripts/fetch-pdfium.sh").absolutePath)
     outputs.dir(pdfiumDir)
     val pdf = pdfiumDir
-    onlyIf { !pdf.resolve("android-arm64/lib/libpdfium.so").exists() || !pdf.resolve("android-x64/lib/libpdfium.so").exists() }
+    onlyIf {
+        !pdf.resolve("android-arm64/lib/libpdfium.so").exists() ||
+            !pdf.resolve("android-x64/lib/libpdfium.so").exists()
+    }
 }
 
 val buildRustCore = tasks.register<Exec>("buildRustCore") {
@@ -33,13 +36,29 @@ val buildRustCore = tasks.register<Exec>("buildRustCore") {
     outputs.dir(rustJniDir)
     val out = rustJniDir.get().asFile
     val cargoOut = temporaryDir
-    val cargo = File(System.getProperty("user.home"), ".cargo/bin/cargo").takeIf { it.exists() }?.absolutePath ?: "cargo"
-    commandLine(cargo, "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "29", "-o", cargoOut.absolutePath, "build", "--release")
+    val cargo =
+        File(System.getProperty("user.home"), ".cargo/bin/cargo").takeIf { it.exists() }?.absolutePath ?: "cargo"
+    commandLine(
+        cargo,
+        "ndk",
+        "-t",
+        "arm64-v8a",
+        "-t",
+        "x86_64",
+        "--platform",
+        "29",
+        "-o",
+        cargoOut.absolutePath,
+        "build",
+        "--release",
+    )
     val pdf = pdfiumDir
     doLast {
         for ((abi, dir) in listOf("arm64-v8a" to "android-arm64", "x86_64" to "android-x64")) {
             // cargo-ndk also copies libraries left by earlier builds.
-            cargoOut.resolve("$abi/libnotesimple_core.so").copyTo(out.resolve("$abi/libnotesimple_core.so"), overwrite = true)
+            cargoOut.resolve(
+                "$abi/libnotesimple_core.so",
+            ).copyTo(out.resolve("$abi/libnotesimple_core.so"), overwrite = true)
             pdf.resolve("$dir/lib/libpdfium.so").copyTo(out.resolve("$abi/libpdfium.so"), overwrite = true)
         }
     }
@@ -83,7 +102,7 @@ android {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }

@@ -22,21 +22,34 @@ data class ToolState(
 )
 
 /** Selection made with the lasso, in view pixels for UI placement. */
-data class SelectionInfo(val page: String, val ids: List<String>, val left: Float, val top: Float, val right: Float, val bottom: Float)
+data class SelectionInfo(
+    val page: String,
+    val ids: List<String>,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
 
 /** Everything a native view needs to draw one frame, in view pixels unless noted. */
 class Frame(val background: Long) {
     val pages = ArrayList<PageDraw>()
+
     /** Committed strokes waiting for their tiles. */
     val inks = ArrayList<InkDraw>()
+
     /** The stroke being drawn (natives with a low-latency overlay draw it there instead). */
     var wet: InkDraw? = null
+
     /** The selection being dragged, as an image (drawn above pages, below ink). */
     var floating: TileDraw? = null
+
     /** Lasso polyline in view px: x, y, ... */
     var lasso: FloatArray? = null
+
     /** Dashed selection rectangle l, t, r, b. */
     var selection: FloatArray? = null
+
     /** Eraser cursor x, y, radius. */
     var cursor: FloatArray? = null
 }
@@ -45,11 +58,25 @@ class PageDraw(val id: String, val left: Float, val top: Float, val right: Float
     val tiles = ArrayList<TileDraw>()
 }
 
-class TileDraw(val key: String, val image: PlatformImage, val left: Float, val top: Float, val right: Float, val bottom: Float)
+class TileDraw(
+    val key: String,
+    val image: PlatformImage,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
 
 /**
  * A stroke as filled outline polygons in page display points. Each part is `[count, len, x, y, ...]`; fill all
  * parts as ONE path with the non-zero rule (parts overlap and share edges). Parts are immutable, so natives may
  * cache per-part paths by identity. Map to view px with: viewX = originX + x * scale.
  */
-class InkDraw(val parts: List<FloatArray>, val color: Long, val multiply: Boolean, val originX: Float, val originY: Float, val scale: Float)
+class InkDraw(
+    val parts: List<FloatArray>,
+    val color: Long,
+    val multiply: Boolean,
+    val originX: Float,
+    val originY: Float,
+    val scale: Float,
+)

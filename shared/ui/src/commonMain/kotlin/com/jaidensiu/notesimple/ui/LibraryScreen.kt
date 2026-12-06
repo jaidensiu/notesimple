@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Add
@@ -61,7 +62,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,16 +79,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.withContext
 import com.jaidensiu.notesimple.core.NotebookEntry
 import com.jaidensiu.notesimple.core.Template
 import com.jaidensiu.notesimple.library.LibraryEvent
 import com.jaidensiu.notesimple.library.LibraryFilter
 import com.jaidensiu.notesimple.library.LibraryUiState
 import com.jaidensiu.notesimple.library.LibraryViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
@@ -104,7 +104,16 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
     val c = Sn.colors
 
     val pickPdf = rememberPdfPicker(
-        onPicked = { files -> files.forEachIndexed { i, f -> vm.importPdf(f.path, f.name.removeSuffix(".pdf"), open = files.size == 1 && i == 0) } },
+        onPicked = { files ->
+            files.forEachIndexed { i, f ->
+                vm.importPdf(
+                    f.path,
+                    f.name.removeSuffix(".pdf"),
+                    open =
+                    files.size == 1 && i == 0,
+                )
+            }
+        },
         onError = { dialogEvent = LibraryEvent.Message(it) },
     )
 
@@ -152,7 +161,11 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
                             onImport = pickPdf,
                             onEmptyTrash = { confirmEmptyTrash = true },
                         )
-                        if (!state.pdfAvailable) Banner("The PDF engine didn't load. Notebooks work, but PDFs can't be opened or imported.")
+                        if (!state.pdfAvailable) {
+                            Banner(
+                                "The PDF engine didn't load. Notebooks work, but PDFs can't be opened or imported.",
+                            )
+                        }
                         state.fatal?.let { Banner("The library couldn't be opened: $it") }
                     }
                     if (isEmpty) {
@@ -189,12 +202,23 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
                     .pointerInput(Unit) { awaitCancellation() },
             )
         }
-        SnSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(ChromeInsets).padding(bottom = 16.dp))
+        SnSnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(ChromeInsets).padding(bottom = 16.dp),
+        )
 
         val busy = rememberLast(state.busy)
         AnimatedVisibility(visible = state.busy != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(220))) {
-            Box(Modifier.fillMaxSize().background(c.scrim).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }, contentAlignment = Alignment.Center) {
-                Row(Modifier.floating(RoundedCornerShape(18.dp)).padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.fillMaxSize().background(c.scrim).pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) awaitPointerEvent() }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    Modifier.floating(RoundedCornerShape(18.dp)).padding(horizontal = 22.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     CircularProgressIndicator(Modifier.size(22.dp), color = c.accent, strokeWidth = 2.5.dp)
                     Spacer(Modifier.width(14.dp))
                     Text(busy ?: "", style = MaterialTheme.typography.bodyLarge, color = c.text)
@@ -203,8 +227,18 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
         }
     }
 
-    if (showNew) NewNotebookDialog(onDismiss = { showNew = false }) { title, template, w, h -> showNew = false; vm.create(title, template, w, h) }
-    renaming?.let { nb -> TextPromptDialog("Rename notebook", nb.title, "Rename", onDismiss = { renaming = null }) { vm.rename(nb.id, it); renaming = null } }
+    if (showNew) {
+        NewNotebookDialog(onDismiss = { showNew = false }) { title, template, w, h ->
+            showNew = false
+            vm.create(title, template, w, h)
+        }
+    }
+    renaming?.let { nb ->
+        TextPromptDialog("Rename notebook", nb.title, "Rename", onDismiss = { renaming = null }) {
+            vm.rename(nb.id, it)
+            renaming = null
+        }
+    }
     if (confirmEmptyTrash) {
         SnDialog(
             onDismiss = { confirmEmptyTrash = false },
@@ -212,7 +246,10 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
             message = "Everything in the trash will be deleted for good. This can't be undone.",
             actions = {
                 DialogAction("Cancel") { confirmEmptyTrash = false }
-                DialogAction("Delete all", destructive = true) { confirmEmptyTrash = false; vm.emptyTrash() }
+                DialogAction("Delete all", destructive = true) {
+                    confirmEmptyTrash = false
+                    vm.emptyTrash()
+                }
             },
         )
     }
@@ -223,22 +260,31 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
             message = "This PDF was imported before. Import another copy?",
             actions = {
                 DialogAction("Cancel") { dialogEvent = null }
-                DialogAction("Import copy", primary = true) { dialogEvent = null; vm.importPdf(e.path, e.title, allowDuplicate = true) }
+                DialogAction("Import copy", primary = true) {
+                    dialogEvent = null
+                    vm.importPdf(e.path, e.title, allowDuplicate = true)
+                }
             },
         )
+
         is LibraryEvent.NeedsPassword -> TextPromptDialog(
             title = if (e.retry) "Wrong password. Try again." else "This PDF is password protected",
             initial = "",
             confirm = "Unlock",
             password = true,
             onDismiss = { dialogEvent = null },
-        ) { pw -> dialogEvent = null; vm.importPdf(e.path, e.title, password = pw) }
+        ) { pw ->
+            dialogEvent = null
+            vm.importPdf(e.path, e.title, password = pw)
+        }
+
         is LibraryEvent.Message -> SnDialog(
             onDismiss = { dialogEvent = null },
             title = "Something went wrong",
             message = e.text,
             actions = { DialogAction("OK", primary = true) { dialogEvent = null } },
         )
+
         else -> {}
     }
 }
@@ -270,7 +316,13 @@ private fun Header(
                 modifier = Modifier.weight(1f),
             )
             if (state.filter != LibraryFilter.Trash) {
-                IconBtn(Icons.Rounded.PictureAsPdf, "Import PDF", enabled = state.pdfAvailable, size = actionSize, onClick = onImport)
+                IconBtn(
+                    Icons.Rounded.PictureAsPdf,
+                    "Import PDF",
+                    enabled = state.pdfAvailable,
+                    size = actionSize,
+                    onClick = onImport,
+                )
                 Spacer(Modifier.width(6.dp))
                 PillButton("New", icon = Icons.Rounded.Add, style = PillStyle.Primary, onClick = onNew)
             }
@@ -285,7 +337,12 @@ private fun Header(
         ) { onFilter(LibraryFilter.entries[it]) }
         if (state.filter == LibraryFilter.Trash && state.visible.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Notebooks are deleted after 30 days in the trash.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary, modifier = Modifier.weight(1f))
+                Text(
+                    "Notebooks are deleted after 30 days in the trash.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
                 PillButton("Empty trash", style = PillStyle.Danger, onClick = onEmptyTrash)
             }
         }
@@ -322,7 +379,12 @@ private fun EmptyState(filter: LibraryFilter, query: String, onNew: () -> Unit) 
         Text(body, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, textAlign = TextAlign.Center)
         if (filter == LibraryFilter.All && query.isBlank()) {
             Spacer(Modifier.height(20.dp))
-            PillButton("New notebook", icon = Icons.AutoMirrored.Rounded.NoteAdd, style = PillStyle.Primary, onClick = onNew)
+            PillButton(
+                "New notebook",
+                icon = Icons.AutoMirrored.Rounded.NoteAdd,
+                style = PillStyle.Primary,
+                onClick = onNew,
+            )
         }
     }
 }
@@ -366,7 +428,12 @@ private fun NotebookCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
-                .shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.14f))
+                .shadow(
+                    6.dp,
+                    shape,
+                    ambientColor = Color.Black.copy(alpha = 0.06f),
+                    spotColor = Color.Black.copy(alpha = 0.14f),
+                )
                 .clip(shape)
                 .background(Color.White) // paper stays white in dark mode
                 .border(0.5.dp, c.hairline, shape),
@@ -385,8 +452,22 @@ private fun NotebookCard(
                 // Cached covers show at once. The first loaded cover fades in.
                 val coverAlpha by animateFloatAsState(if (t != null) 1f else 0f, tween(220))
                 when {
-                    nb.broken != null -> Text("Can't be opened", color = c.danger, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
-                    t != null -> Image(t, null, Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }, contentScale = ContentScale.Fit)
+                    nb.broken != null -> Text(
+                        "Can't be opened",
+                        color = c.danger,
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(12.dp),
+                    )
+
+                    t != null -> Image(
+                        t,
+                        null,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            alpha = coverAlpha
+                        },
+                        contentScale = ContentScale.Fit,
+                    )
                 }
             }
             if (saving || loadingPreview) {
@@ -408,7 +489,9 @@ private fun NotebookCard(
                 IconBtn(
                     icon = if (nb.favorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                     label = if (nb.favorite) "Remove ${nb.title} from favorites" else "Add ${nb.title} to favorites",
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0xE6FFFFFF), CircleShape),
+                    modifier = Modifier.align(
+                        Alignment.TopEnd,
+                    ).padding(4.dp).background(Color(0xE6FFFFFF), CircleShape),
                     enabled = !saving,
                     tint = if (nb.favorite) Color(0xFF9E6D00) else Color(0xFF59554E),
                     size = 48.dp,
@@ -417,7 +500,15 @@ private fun NotebookCard(
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                Text(nb.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    nb.title.ifBlank {
+                        "Untitled"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = c.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     if (nb.broken != null) "Damaged" else "${nb.pageCount} page${if (nb.pageCount == 1) "" else "s"}",
                     style = MaterialTheme.typography.bodySmall,
@@ -425,17 +516,41 @@ private fun NotebookCard(
                 )
             }
             Box {
-                IconBtn(Icons.Rounded.MoreHoriz, "Options for ${nb.title}", size = 32.dp, enabled = !saving, tint = c.textSecondary) { menu = true }
+                IconBtn(
+                    Icons.Rounded.MoreHoriz,
+                    "Options for ${nb.title}",
+                    size = 32.dp,
+                    enabled = !saving,
+                    tint = c.textSecondary,
+                ) {
+                    menu =
+                        true
+                }
                 SnMenu(expanded = menu, onDismiss = { menu = false }) {
                     if (inTrash) {
-                        SnMenuItem("Restore", Icons.Rounded.Restore) { menu = false; vm.restore(listOf(nb.id)) }
+                        SnMenuItem("Restore", Icons.Rounded.Restore) {
+                            menu = false
+                            vm.restore(listOf(nb.id))
+                        }
                         SnMenuDivider()
-                        SnMenuItem("Delete forever", Icons.Rounded.DeleteOutline, destructive = true) { menu = false; confirmDelete = true }
+                        SnMenuItem("Delete forever", Icons.Rounded.DeleteOutline, destructive = true) {
+                            menu = false
+                            confirmDelete = true
+                        }
                     } else {
-                        SnMenuItem("Rename", Icons.Rounded.DriveFileRenameOutline) { menu = false; onRename() }
-                        SnMenuItem("Duplicate", Icons.Rounded.ContentCopy) { menu = false; vm.duplicate(nb.id) }
+                        SnMenuItem("Rename", Icons.Rounded.DriveFileRenameOutline) {
+                            menu = false
+                            onRename()
+                        }
+                        SnMenuItem("Duplicate", Icons.Rounded.ContentCopy) {
+                            menu = false
+                            vm.duplicate(nb.id)
+                        }
                         SnMenuDivider()
-                        SnMenuItem("Move to trash", Icons.Rounded.DeleteOutline, destructive = true) { menu = false; vm.trash(listOf(nb.id)) }
+                        SnMenuItem("Move to trash", Icons.Rounded.DeleteOutline, destructive = true) {
+                            menu = false
+                            vm.trash(listOf(nb.id))
+                        }
                     }
                 }
             }
@@ -448,7 +563,10 @@ private fun NotebookCard(
             message = "This can't be undone.",
             actions = {
                 DialogAction("Cancel") { confirmDelete = false }
-                DialogAction("Delete", destructive = true) { confirmDelete = false; vm.purge(listOf(nb.id)) }
+                DialogAction("Delete", destructive = true) {
+                    confirmDelete = false
+                    vm.purge(listOf(nb.id))
+                }
             },
         )
     }
@@ -467,8 +585,16 @@ private object Covers {
 private data class CachedCover(val key: String, val image: ImageBitmap)
 
 private data class PaperSize(val label: String, val w: Float, val h: Float)
-private val paperSizes = listOf(PaperSize("Letter", 612f, 792f), PaperSize("A4", 595f, 842f), PaperSize("A5", 420f, 595f))
-private val templates = listOf("blank" to "Blank", "ruled" to "Ruled", "grid" to "Grid", "dotted" to "Dotted", "cornell" to "Cornell")
+
+private val paperSizes =
+    listOf(PaperSize("Letter", 612f, 792f), PaperSize("A4", 595f, 842f), PaperSize("A5", 420f, 595f))
+private val templates = listOf(
+    "blank" to "Blank",
+    "ruled" to "Ruled",
+    "grid" to "Grid",
+    "dotted" to "Dotted",
+    "cornell" to "Cornell",
+)
 
 @Composable
 private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template, Float, Float) -> Unit) {
@@ -476,7 +602,9 @@ private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template
     var template by remember { mutableStateOf("blank") }
     var size by remember { mutableStateOf(paperSizes.first { it.label == "Letter" }) }
     val c = Sn.colors
-    val create = { onCreate(title.text.toString().trim().ifEmpty { "Untitled" }, Template(style = template), size.w, size.h) }
+    val create = {
+        onCreate(title.text.toString().trim().ifEmpty { "Untitled" }, Template(style = template), size.w, size.h)
+    }
     SnDialog(
         onDismiss = onDismiss,
         title = "New notebook",
@@ -488,12 +616,25 @@ private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template
         // No auto-focus: the title is optional, and raising the keyboard while the dialog appears stalled the main
         // thread on iOS. The done key just closes the keyboard: paper and size are still to pick.
         SnTextField(title, placeholder = "Untitled")
-        Text("Paper", style = MaterialTheme.typography.labelMedium, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            "Paper",
+            style = MaterialTheme.typography.labelMedium,
+            color = c.textSecondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             templates.forEach { (id, label) -> PaperOption(id, label, template == id) { template = id } }
         }
-        Text("Size", style = MaterialTheme.typography.labelMedium, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
-        Segmented(paperSizes.map { it.label }, paperSizes.indexOf(size), Modifier.fillMaxWidth()) { size = paperSizes[it] }
+        Text(
+            "Size",
+            style = MaterialTheme.typography.labelMedium,
+            color = c.textSecondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Segmented(paperSizes.map { it.label }, paperSizes.indexOf(size), Modifier.fillMaxWidth()) {
+            size =
+                paperSizes[it]
+        }
     }
 }
 
@@ -515,20 +656,45 @@ private fun PaperOption(style: String, label: String, selected: Boolean, onClick
             when (style) {
                 "ruled" -> for (i in 2..8) drawLine(line, Offset(5f, i * step), Offset(size.width - 5f, i * step), 1.5f)
                 "grid" -> {
-                    var x = step / 2; while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
-                    var y = step / 2; while (y < size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y), 1f); y += step }
+                    var x = step / 2
+                    while (x < size.width) {
+                        drawLine(line, Offset(x, 0f), Offset(x, size.height), 1f)
+                        x += step
+                    }
+                    var y = step / 2
+                    while (y < size.height) {
+                        drawLine(line, Offset(0f, y), Offset(size.width, y), 1f)
+                        y += step
+                    }
                 }
+
                 "dotted" -> {
                     var y = step / 2
                     while (y < size.height) {
                         var x = step / 2
-                        while (x < size.width) { drawCircle(line, 1.8f, Offset(x, y)); x += step }
+                        while (x < size.width) {
+                            drawCircle(line, 1.8f, Offset(x, y))
+                            x += step
+                        }
                         y += step
                     }
                 }
+
                 "cornell" -> {
-                    for (i in 2..7) drawLine(line, Offset(size.width * 0.3f, i * step), Offset(size.width - 5f, i * step), 1.5f)
-                    drawLine(Color(0xFFE3A0A0), Offset(size.width * 0.3f, step), Offset(size.width * 0.3f, step * 7.5f), 1.5f)
+                    for (i in 2..7) {
+                        drawLine(
+                            line,
+                            Offset(size.width * 0.3f, i * step),
+                            Offset(size.width - 5f, i * step),
+                            1.5f,
+                        )
+                    }
+                    drawLine(
+                        Color(0xFFE3A0A0),
+                        Offset(size.width * 0.3f, step),
+                        Offset(size.width * 0.3f, step * 7.5f),
+                        1.5f,
+                    )
                     drawLine(line, Offset(0f, step * 7.5f), Offset(size.width, step * 7.5f), 1.5f)
                 }
             }
@@ -539,7 +705,14 @@ private fun PaperOption(style: String, label: String, selected: Boolean, onClick
 }
 
 @Composable
-fun TextPromptDialog(title: String, initial: String, confirm: String, password: Boolean = false, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+fun TextPromptDialog(
+    title: String,
+    initial: String,
+    confirm: String,
+    password: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
     val text = rememberTextFieldState(initial)
     SnDialog(
         onDismiss = onDismiss,
@@ -549,6 +722,8 @@ fun TextPromptDialog(title: String, initial: String, confirm: String, password: 
             DialogAction(confirm, primary = true, enabled = text.text.isNotBlank()) { onConfirm(text.text.toString()) }
         },
     ) {
-        SnTextField(text, password = password, autoFocus = true, onDone = { if (text.text.isNotBlank()) onConfirm(text.text.toString()) })
+        SnTextField(text, password = password, autoFocus = true, onDone = {
+            if (text.text.isNotBlank()) onConfirm(text.text.toString())
+        })
     }
 }

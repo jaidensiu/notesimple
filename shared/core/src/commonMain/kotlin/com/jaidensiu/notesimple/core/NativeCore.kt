@@ -4,6 +4,7 @@ package com.jaidensiu.notesimple.core
 expect class PlatformImage {
     val width: Int
     val height: Int
+
     /** Frees native memory now instead of waiting for GC. Drawing a recycled image is a no-op. */
     fun recycle()
 }
@@ -14,7 +15,16 @@ expect object NativeCore {
     fun call(method: String, args: String): String
 
     /** Renders a tile of [page] at [scale] px/pt with its top-left at ([x], [y]) display pixels. Null on failure. */
-    fun renderTile(notebook: String, page: String, scale: Float, x: Float, y: Float, w: Int, h: Int, flags: Int): PlatformImage?
+    fun renderTile(
+        notebook: String,
+        page: String,
+        scale: Float,
+        x: Float,
+        y: Float,
+        w: Int,
+        h: Int,
+        flags: Int,
+    ): PlatformImage?
 
     /** Outline polygons for wet ink: `[count, len, x, y, ...]`. [points] holds x, y, pressure, t per point. */
     fun strokeOutline(params: FloatArray, points: FloatArray, count: Int): FloatArray
@@ -23,7 +33,8 @@ expect object NativeCore {
     fun inkBegin(params: FloatArray): Long
 
     /**
-     * Adds [count] points (x, y, pressure, t) and returns `[frozen polygons][tail polygons]`, each `[count, len, x, y, ...]`.
+     * Adds [count] points (x, y, pressure, t) and returns `[frozen polygons][tail polygons]`.
+     * Each polygon list has the format `[count, len, x, y, ...]`.
      * Frozen polygons never change; the tail replaces the previous tail. [predicted] is drawn but not kept.
      */
     fun inkUpdate(handle: Long, points: FloatArray, count: Int, predicted: FloatArray, predictedCount: Int): FloatArray

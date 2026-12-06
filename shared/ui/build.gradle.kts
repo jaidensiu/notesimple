@@ -13,7 +13,7 @@ kotlin {
         target.binaries.framework {
             baseName = "NotesimpleKit"
             isStatic = true
-            // Swift only calls MainViewController(), so nothing else is exported (the core's cinterop can't be anyway)
+            // Swift uses the mainViewController entry point.
             binaryOption("bundleId", "com.jaidensiu.notesimple.NotesimpleKit")
         }
     }

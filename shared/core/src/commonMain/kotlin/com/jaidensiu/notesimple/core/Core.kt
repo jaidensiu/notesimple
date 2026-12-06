@@ -27,10 +27,14 @@ val CoreJson = Json {
  * Errors are never swallowed: they surface as [CoreException] carrying the core's error code.
  */
 class Core(private val io: CoroutineDispatcher) {
-    suspend fun raw(method: String, args: JsonObject = JsonObject(emptyMap())): JsonElement = withContext(io) { callBlocking(method, args) }
+    suspend fun raw(method: String, args: JsonObject = JsonObject(emptyMap())): JsonElement =
+        withContext(io) { callBlocking(method, args) }
 
-    suspend inline fun <reified T> call(method: String, noinline args: JsonObjectBuilder.() -> Unit = {}): T =
-        decode(serializer<T>(), raw(method, buildJsonObject(args)))
+    suspend inline fun <reified T> call(
+        method: String,
+        noinline args: JsonObjectBuilder.() -> Unit = {
+        },
+    ): T = decode(serializer<T>(), raw(method, buildJsonObject(args)))
 
     fun <T> decode(d: DeserializationStrategy<T>, e: JsonElement): T = CoreJson.decodeFromJsonElement(d, e)
 

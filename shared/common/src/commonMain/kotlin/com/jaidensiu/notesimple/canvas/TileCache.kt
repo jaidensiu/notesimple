@@ -23,7 +23,10 @@ class TileCache(private val budgetBytes: Long) {
     fun peek(key: TileKey): Tile? = map[key]
 
     fun put(key: TileKey, tile: Tile, keep: Set<TileKey>) {
-        map.remove(key)?.let { bytes -= it.bytes; it.image.recycle() }
+        map.remove(key)?.let {
+            bytes -= it.bytes
+            it.image.recycle()
+        }
         map[key] = tile
         bytes += tile.bytes
         if (bytes <= budgetBytes) return

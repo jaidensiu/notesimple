@@ -11,13 +11,13 @@ import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.useContents
+import platform.CoreFoundation.CFRetain
 import platform.CoreGraphics.CGPathAddLineToPoint
 import platform.CoreGraphics.CGPathCloseSubpath
 import platform.CoreGraphics.CGPathCreateMutable
 import platform.CoreGraphics.CGPathMoveToPoint
 import platform.CoreGraphics.CGPathRelease
 import platform.CoreGraphics.CGRectMake
-import platform.CoreFoundation.CFRetain
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSRunLoop
 import platform.Foundation.NSRunLoopCommonModes
@@ -62,14 +62,22 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
     private var needsFrame = true
     private var animating = false
     private val t0 = platform.Foundation.NSProcessInfo.processInfo.systemUptime
-    private val link: CADisplayLink = CADisplayLink.displayLinkWithTarget(LinkTarget { tick() }, NSSelectorFromString("onTick:"))
+    private val link: CADisplayLink = CADisplayLink.displayLinkWithTarget(
+        LinkTarget {
+            tick()
+        },
+        NSSelectorFromString("onTick:"),
+    )
 
     private val pageLayers = HashMap<String, CALayer>()
     private val tileLayers = HashMap<String, CALayer>()
     private val tileImages = HashMap<String, PlatformImage>()
     private var lastBackground = 0L
     private val inkLayers = ArrayList<CAShapeLayer>()
-    private val floatingLayer = CALayer().also { it.hidden = true; layer.addSublayer(it) }
+    private val floatingLayer = CALayer().also {
+        it.hidden = true
+        layer.addSublayer(it)
+    }
     private var floatingImage: PlatformImage? = null
     private val lassoLayer = overlay(dashed = true)
     private val selectionLayer = overlay(dashed = true)
@@ -87,7 +95,6 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
         link.addToRunLoop(NSRunLoop.mainRunLoop, NSRunLoopCommonModes)
         engine.host = host
     }
-
 
     private fun overlay(dashed: Boolean) = CAShapeLayer().apply {
         fillColor = null
@@ -133,7 +140,9 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
 
     override fun layoutSubviews() {
         super.layoutSubviews()
-        bounds.useContents { engine.setViewSize((size.width * scale).toFloat(), (size.height * scale).toFloat(), scale.toFloat()) }
+        bounds.useContents {
+            engine.setViewSize((size.width * scale).toFloat(), (size.height * scale).toFloat(), scale.toFloat())
+        }
     }
 
     /** Breaks the display-link retain cycle; called when Compose releases the view. */
@@ -170,7 +179,9 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
             val kind = kindOf(t)
             if (action == PointerAction.Move) {
                 @Suppress("UNCHECKED_CAST")
-                val coalesced = (event?.coalescedTouchesForTouch(t) as? List<UITouch>)?.takeIf { it.isNotEmpty() } ?: listOf(t)
+                val coalesced =
+                    (event?.coalescedTouchesForTouch(t) as? List<UITouch>)?.takeIf { it.isNotEmpty() } ?: listOf(t)
+
                 @Suppress("UNCHECKED_CAST")
                 val predicted = (event?.predictedTouchesForTouch(t) as? List<UITouch>)?.takeIf { it.isNotEmpty() }
                 engine.pointer(id, action, kind, samplesOf(coalesced), predicted?.let { samplesOf(it) })
@@ -184,20 +195,31 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
     override fun touchesBegan(touches: Set<*>, withEvent: UIEvent?) = handle(touches, withEvent, PointerAction.Down)
     override fun touchesMoved(touches: Set<*>, withEvent: UIEvent?) = handle(touches, withEvent, PointerAction.Move)
     override fun touchesEnded(touches: Set<*>, withEvent: UIEvent?) = handle(touches, withEvent, PointerAction.Up)
-    override fun touchesCancelled(touches: Set<*>, withEvent: UIEvent?) = handle(touches, withEvent, PointerAction.Cancel)
+    override fun touchesCancelled(touches: Set<*>, withEvent: UIEvent?) =
+        handle(touches, withEvent, PointerAction.Cancel)
 
     // ------------------------------------------------------------ drawing
     private fun color(argb: Long) = UIColor.colorWithRed(
-        ((argb shr 16) and 0xFF) / 255.0, green = ((argb shr 8) and 0xFF) / 255.0, blue = (argb and 0xFF) / 255.0, alpha = ((argb shr 24) and 0xFF) / 255.0,
+        ((argb shr 16) and 0xFF) / 255.0,
+        green = ((argb shr 8) and 0xFF) / 255.0,
+        blue = (argb and 0xFF) / 255.0,
+        alpha = ((argb shr 24) and 0xFF) / 255.0,
     )
 
-    private fun rect(l: Float, t: Float, r: Float, b: Float): CValue<platform.CoreGraphics.CGRect> =
-        CGRectMake(l / scale, t / scale, (r - l) / scale, (b - t) / scale)
+    private fun rect(l: Float, t: Float, r: Float, b: Float): CValue<platform.CoreGraphics.CGRect> = CGRectMake(
+        l / scale,
+        t / scale,
+        (r - l) / scale,
+        (b - t) / scale,
+    )
 
     private fun render(f: Frame) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if (f.background != lastBackground) { backgroundColor = color(f.background); lastBackground = f.background }
+        if (f.background != lastBackground) {
+            backgroundColor = color(f.background)
+            lastBackground = f.background
+        }
         var z = 0.0
         val livePages = HashSet<String>()
         val liveTiles = HashSet<String>()
@@ -226,7 +248,10 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
             }
         }
         pageLayers.keys.filter { it !in livePages }.forEach { pageLayers.remove(it)?.removeFromSuperlayer() }
-        tileLayers.keys.filter { it !in liveTiles }.forEach { tileLayers.remove(it)?.removeFromSuperlayer(); tileImages.remove(it) }
+        tileLayers.keys.filter { it !in liveTiles }.forEach {
+            tileLayers.remove(it)?.removeFromSuperlayer()
+            tileImages.remove(it)
+        }
 
         // the selection being dragged: above the pages, below ink
         val fl = f.floating
@@ -245,7 +270,13 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
 
         // ink (pending strokes, then the wet one on top): reuse shape layers in order
         val inks = f.wet?.let { f.inks + it } ?: f.inks
-        while (inkLayers.size < inks.size) inkLayers += CAShapeLayer().apply { fillRule = kCAFillRuleNonZero; contentsScale = scale; layer.addSublayer(this) }
+        while (inkLayers.size < inks.size) {
+            inkLayers += CAShapeLayer().apply {
+                fillRule = kCAFillRuleNonZero
+                contentsScale = scale
+                layer.addSublayer(this)
+            }
+        }
         for ((i, ink) in inks.withIndex()) {
             val sl = inkLayers[i]
             sl.hidden = false
@@ -259,13 +290,21 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
         lassoLayer.hidden = f.lasso == null
         f.lasso?.let { pts -> setPolyline(lassoLayer, pts) }
         selectionLayer.hidden = f.selection == null
-        f.selection?.let { s -> setPolyline(selectionLayer, floatArrayOf(s[0], s[1], s[2], s[1], s[2], s[3], s[0], s[3], s[0], s[1])) }
+        f.selection?.let { s ->
+            setPolyline(selectionLayer, floatArrayOf(s[0], s[1], s[2], s[1], s[2], s[3], s[0], s[3], s[0], s[1]))
+        }
         cursorLayer.hidden = f.cursor == null
         f.cursor?.let { c ->
             val n = 32
             val pts = FloatArray((n + 1) * 2) { k ->
                 val a = (k / 2) * 2 * kotlin.math.PI / n
-                if (k % 2 == 0) c[0] + c[2] * kotlin.math.cos(a).toFloat() else c[1] + c[2] * kotlin.math.sin(a).toFloat()
+                if (k % 2 ==
+                    0
+                ) {
+                    c[0] + c[2] * kotlin.math.cos(a).toFloat()
+                } else {
+                    c[1] + c[2] * kotlin.math.sin(a).toFloat()
+                }
             }
             setPolyline(cursorLayer, pts)
         }
@@ -301,7 +340,8 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
         val path = CGPathCreateMutable()
         var i = 0
         while (i + 1 < pts.size) {
-            val x = pts[i] / scale; val y = pts[i + 1] / scale
+            val x = pts[i] / scale
+            val y = pts[i + 1] / scale
             if (i == 0) CGPathMoveToPoint(path, null, x, y) else CGPathAddLineToPoint(path, null, x, y)
             i += 2
         }

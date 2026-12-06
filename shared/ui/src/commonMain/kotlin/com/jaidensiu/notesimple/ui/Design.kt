@@ -1,77 +1,66 @@
 package com.jaidensiu.notesimple.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -84,6 +73,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -95,8 +85,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -107,10 +100,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -203,14 +203,16 @@ fun NotesimpleTheme(content: @Composable () -> Unit) {
     val scheme = if (c.dark) {
         darkColorScheme(
             primary = c.accent, onPrimary = Color.White, background = c.bg, onBackground = c.text,
-            surface = c.surface, onSurface = c.text, onSurfaceVariant = c.textSecondary, surfaceTint = Color.Transparent,
+            surface = c.surface, onSurface = c.text, onSurfaceVariant = c.textSecondary,
+            surfaceTint = Color.Transparent,
             surfaceContainer = c.surface, surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surface,
             outline = c.hairline, outlineVariant = c.hairline, error = c.danger,
         )
     } else {
         lightColorScheme(
             primary = c.accent, onPrimary = Color.White, background = c.bg, onBackground = c.text,
-            surface = c.surface, onSurface = c.text, onSurfaceVariant = c.textSecondary, surfaceTint = Color.Transparent,
+            surface = c.surface, onSurface = c.text, onSurfaceVariant = c.textSecondary,
+            surfaceTint = Color.Transparent,
             surfaceContainer = c.surface, surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surface,
             outline = c.hairline, outlineVariant = c.hairline, error = c.danger,
         )
@@ -251,12 +253,22 @@ fun Modifier.pressable(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val alpha by animateFloatAsState(
-        if (!enabled) 0.35f else if (pressed) 0.55f else 1f,
+        if (!enabled) {
+            0.35f
+        } else if (pressed) {
+            0.55f
+        } else {
+            1f
+        },
         if (pressed) tween(60) else tween(240),
     )
     val scale by animateFloatAsState(if (pressed) pressScale else 1f, Motion.standard())
     return this
-        .graphicsLayer { this.alpha = alpha; scaleX = scale; scaleY = scale }
+        .graphicsLayer {
+            this.alpha = alpha
+            scaleX = scale
+            scaleY = scale
+        }
         .combinedClickable(
             interactionSource = source,
             indication = null,
@@ -273,7 +285,12 @@ fun Modifier.pressable(
 fun Modifier.floating(shape: Shape = RoundedCornerShape(22.dp), elevation: Dp = 10.dp): Modifier {
     val c = Sn.colors
     return this
-        .shadow(elevation, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f))
+        .shadow(
+            elevation,
+            shape,
+            ambientColor = Color.Black.copy(alpha = 0.10f),
+            spotColor = Color.Black.copy(alpha = 0.18f),
+        )
         .clip(shape)
         .background(c.surface)
         .border(0.5.dp, c.hairline, shape)
@@ -335,7 +352,12 @@ fun PillButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = fg)
-        Text(text, color = fg, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Text(
+            text,
+            color = fg,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+        )
     }
 }
 
@@ -372,10 +394,17 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
             options.forEachIndexed { i, label ->
                 val on = i == selected
                 val color by animateColorAsState(if (on) c.text else c.textSecondary, tween(180))
-                Box(Modifier.weight(1f).fillMaxHeight().pressable(label = label) { onSelect(i) }, contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().pressable(label = label) {
+                        onSelect(i)
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         label,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
                         color = color,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -400,16 +429,35 @@ fun SearchField(state: TextFieldState, placeholder: String, modifier: Modifier =
         modifier = modifier,
         decorator = TextFieldDecorator { inner ->
             Row(
-                Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(c.fill).padding(start = 10.dp, end = 4.dp),
+                Modifier.fillMaxWidth().height(
+                    40.dp,
+                ).clip(RoundedCornerShape(12.dp)).background(c.fill).padding(start = 10.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = c.textSecondary)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
-                    if (state.text.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (state.text.isEmpty()) {
+                        Text(
+                            placeholder,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = c.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     inner()
                 }
-                if (state.text.isNotEmpty()) IconBtn(Icons.Rounded.Close, "Clear search", size = 32.dp, tint = c.textSecondary) { state.clearText() }
+                if (state.text.isNotEmpty()) {
+                    IconBtn(
+                        Icons.Rounded.Close,
+                        "Clear search",
+                        size = 32.dp,
+                        tint = c.textSecondary,
+                    ) {
+                        state.clearText()
+                    }
+                }
             }
         },
     )
@@ -429,13 +477,29 @@ fun SnTextField(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val done = KeyboardActionHandler { if (onDone != null) onDone() else { keyboard?.hide(); focusManager.clearFocus() } }
+    val done = KeyboardActionHandler {
+        if (onDone != null) {
+            onDone()
+        } else {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
+    }
     val decorator = TextFieldDecorator { inner ->
         Box(
-            Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp)).background(c.fill).padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().height(
+                46.dp,
+            ).clip(RoundedCornerShape(12.dp)).background(c.fill).padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (state.text.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.textSecondary, maxLines = 1)
+            if (state.text.isEmpty()) {
+                Text(
+                    placeholder,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.textSecondary,
+                    maxLines = 1,
+                )
+            }
             inner()
         }
     }
@@ -447,7 +511,11 @@ fun SnTextField(
             modifier = fieldModifier,
             textStyle = textStyle,
             cursorBrush = SolidColor(c.accent),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+            ),
             onKeyboardAction = done,
             decorator = decorator,
         )
@@ -464,7 +532,12 @@ fun SnTextField(
         )
     }
     // after the dialog's entrance: bringing the keyboard up mid-animation stalls the main thread on iOS
-    if (autoFocus) LaunchedEffect(Unit) { delay(300.milliseconds); focus.requestFocus() }
+    if (autoFocus) {
+        LaunchedEffect(Unit) {
+            delay(300.milliseconds)
+            focus.requestFocus()
+        }
+    }
 }
 
 /** Centered card dialog. [actions] go bottom-right; use [DialogAction]. */
@@ -486,26 +559,51 @@ fun SnDialog(
                 .floating(RoundedCornerShape(22.dp), elevation = 24.dp)
                 .padding(start = 22.dp, end = 14.dp, top = 22.dp, bottom = 10.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(end = 8.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = c.text,
+                modifier = Modifier.padding(end = 8.dp),
+            )
             // scrolls when the keyboard squeezes the dialog, so the buttons below stay visible
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 if (message != null) {
                     Spacer(Modifier.height(6.dp))
-                    Text(message, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.padding(end = 8.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.textSecondary,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
                 }
                 if (content != null) {
                     Spacer(Modifier.height(16.dp))
-                    Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                    Column(
+                        Modifier.padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content,
+                    )
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
         }
     }
 }
 
 @Composable
-fun DialogAction(text: String, primary: Boolean = false, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun DialogAction(
+    text: String,
+    primary: Boolean = false,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val c = Sn.colors
     val keyboard = LocalSoftwareKeyboardController.current
     Box(
@@ -513,14 +611,25 @@ fun DialogAction(text: String, primary: Boolean = false, destructive: Boolean = 
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             // keyboard down first, so it leaves with the dialog instead of after it (UIKit logs a snapshot warning)
-            .pressable(enabled = enabled) { keyboard?.hide(); onClick() }
+            .pressable(enabled = enabled) {
+                keyboard?.hide()
+                onClick()
+            }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             color = if (destructive) c.danger else c.accent,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (primary || destructive) FontWeight.SemiBold else FontWeight.Medium),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (primary ||
+                    destructive
+                ) {
+                    FontWeight.SemiBold
+                } else {
+                    FontWeight.Medium
+                },
+            ),
         )
     }
 }
@@ -550,10 +659,16 @@ fun SnMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Column
         }
     }
     val c = Sn.colors
-    Popup(popupPositionProvider = provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
+    Popup(
+        popupPositionProvider = provider,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, clippingEnabled = false),
+    ) {
         AnimatedVisibility(
             visibleState = state,
-            enter = fadeIn(tween(120)) + scaleIn(Motion.standard(), initialScale = 0.9f, transformOrigin = origin.value),
+            enter = fadeIn(
+                tween(120),
+            ) + scaleIn(Motion.standard(), initialScale = 0.9f, transformOrigin = origin.value),
             exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.96f, transformOrigin = origin.value),
         ) {
             // room around the card so the popup window doesn't clip the shadow
@@ -563,7 +678,12 @@ fun SnMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Column
                         .width(IntrinsicSize.Max)
                         .widthIn(min = 220.dp, max = 300.dp)
                         // wide, faint shadow: depth without the dark halo of a tight one
-                        .shadow(24.dp, MenuShape, ambientColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.10f), spotColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.10f))
+                        .shadow(
+                            24.dp,
+                            MenuShape,
+                            ambientColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.10f),
+                            spotColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.10f),
+                        )
                         .clip(MenuShape)
                         .background(c.surface)
                         .border(0.5.dp, c.hairline, MenuShape)
@@ -587,15 +707,31 @@ private class MenuPosition(
     private val bottom: Int,
     private val origin: androidx.compose.runtime.MutableState<TransformOrigin>,
 ) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
         val w = popupContentSize.width
         val h = popupContentSize.height
         val alignEnd = anchorBounds.center.x > windowSize.width / 2
         val rawX = if (alignEnd) anchorBounds.right - w + shadowPad else anchorBounds.left - shadowPad
-        val x = rawX.coerceIn(margin - shadowPad, (windowSize.width - margin - w + shadowPad).coerceAtLeast(margin - shadowPad))
+        val x = rawX.coerceIn(
+            margin - shadowPad,
+            (windowSize.width - margin - w + shadowPad).coerceAtLeast(
+                margin - shadowPad,
+            ),
+        )
         val below = anchorBounds.bottom + gap - shadowPad
         val fitsBelow = below + h - shadowPad <= windowSize.height - bottom - margin
-        val y = if (fitsBelow) below else (anchorBounds.top - gap - h + shadowPad).coerceAtLeast(top + margin - shadowPad)
+        val y = if (fitsBelow) {
+            below
+        } else {
+            (anchorBounds.top - gap - h + shadowPad).coerceAtLeast(
+                top + margin - shadowPad,
+            )
+        }
         val o = TransformOrigin(if (alignEnd) 1f else 0f, if (fitsBelow) 0f else 1f)
         if (origin.value != o) origin.value = o
         return IntOffset(x, y)
@@ -603,7 +739,13 @@ private class MenuPosition(
 }
 
 @Composable
-fun SnMenuItem(text: String, icon: ImageVector? = null, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun SnMenuItem(
+    text: String,
+    icon: ImageVector? = null,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val c = Sn.colors
     val color = when {
         !enabled -> c.textSecondary.copy(alpha = 0.5f)
@@ -612,7 +754,10 @@ fun SnMenuItem(text: String, icon: ImageVector? = null, destructive: Boolean = f
     }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val highlight by animateColorAsState(if (pressed) c.fill else c.fill.copy(alpha = 0f), if (pressed) tween(40) else tween(200))
+    val highlight by animateColorAsState(
+        if (pressed) c.fill else c.fill.copy(alpha = 0f),
+        if (pressed) tween(40) else tween(200),
+    )
     Row(
         Modifier
             .fillMaxWidth()
@@ -620,18 +765,31 @@ fun SnMenuItem(text: String, icon: ImageVector? = null, destructive: Boolean = f
             .padding(horizontal = 6.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(highlight)
-            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(start = 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = color, maxLines = 1)
+        Text(
+            text,
+            Modifier.weight(1f).padding(end = 16.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = color,
+            maxLines = 1,
+        )
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = color)
     }
 }
 
 /** Separates groups (e.g. destructive actions) in an [SnMenu]. */
 @Composable
-fun SnMenuDivider() = Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(0.5.dp).background(Sn.colors.hairline))
+fun SnMenuDivider() =
+    Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(0.5.dp).background(Sn.colors.hairline))
 
 @Composable
 fun SnSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {

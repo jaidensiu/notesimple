@@ -78,11 +78,8 @@ sealed interface LibraryEvent {
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-class LibraryViewModel(
-    private val core: Core,
-    private val startup: CoreStartup,
-    private val io: CoroutineDispatcher,
-) : ViewModel() {
+class LibraryViewModel(private val core: Core, private val startup: CoreStartup, private val io: CoroutineDispatcher) :
+    ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
     private val _events = MutableStateFlow<List<LibraryEvent>>(emptyList())
@@ -131,7 +128,8 @@ class LibraryViewModel(
         _state.update { it.copy(query = q) }
         searchJob?.cancel()
         if (q.isBlank()) {
-            _state.update { it.copy(hits = emptyList()) }; return
+            _state.update { it.copy(hits = emptyList()) }
+            return
         }
         searchJob = viewModelScope.launch {
             delay(200.milliseconds)
@@ -146,7 +144,10 @@ class LibraryViewModel(
                         ensureActive()
                     }
                 }
-                .getOrElse { emit(LibraryEvent.Message("Search failed: ${it.message}")); emptyList() }
+                .getOrElse {
+                    emit(LibraryEvent.Message("Search failed: ${it.message}"))
+                    emptyList()
+                }
             _state.update { it.copy(hits = hits) }
         }
     }
@@ -184,51 +185,65 @@ class LibraryViewModel(
         title: String?,
         password: String? = null,
         allowDuplicate: Boolean = false,
-        open: Boolean = true
-    ) =
-        op("Importing…", "Import failed") {
-            try {
-                val meta = core.call<NotebookEntry>("library.import_pdf") {
-                    put("path", path)
-                    if (title != null) put("title", title)
-                    put("folder", _state.value.folder ?: "")
-                    if (password != null) put("password", password)
-                    put("allow_duplicate", allowDuplicate)
-                }
-                if (open) emit(LibraryEvent.Opened(meta.id))
-            } catch (e: CoreException) {
-                when (e.code) {
-                    "duplicate" -> emit(LibraryEvent.Duplicate(path, title))
-                    "password" -> emit(LibraryEvent.NeedsPassword(path, title, retry = password != null))
-                    else -> throw e
-                }
+        open: Boolean = true,
+    ) = op("Importing…", "Import failed") {
+        try {
+            val meta = core.call<NotebookEntry>("library.import_pdf") {
+                put("path", path)
+                if (title != null) put("title", title)
+                put("folder", _state.value.folder ?: "")
+                if (password != null) put("password", password)
+                put("allow_duplicate", allowDuplicate)
+            }
+            if (open) emit(LibraryEvent.Opened(meta.id))
+        } catch (e: CoreException) {
+            when (e.code) {
+                "duplicate" -> emit(LibraryEvent.Duplicate(path, title))
+                "password" -> emit(LibraryEvent.NeedsPassword(path, title, retry = password != null))
+                else -> throw e
             }
         }
+    }
 
     fun rename(id: String, title: String) = op(null, "Couldn't rename") {
-        core.raw("library.rename", obj { put("id", id); put("title", title) })
+        core.raw(
+            "library.rename",
+            obj {
+                put("id", id)
+                put("title", title)
+            },
+        )
     }
 
     fun setFavorite(id: String, favorite: Boolean) = op(null, "Couldn't update") {
-        core.raw("library.update", obj { put("id", id); put("favorite", favorite) })
+        core.raw(
+            "library.update",
+            obj {
+                put("id", id)
+                put("favorite", favorite)
+            },
+        )
     }
 
     fun trash(ids: List<String>) = op(null, "Couldn't move to trash") {
         core.raw(
             "library.trash",
-            obj { putJsonArray("ids") { ids.forEach { add(it) } } })
+            obj { putJsonArray("ids") { ids.forEach { add(it) } } },
+        )
     }
 
     fun restore(ids: List<String>) = op(null, "Couldn't restore") {
         core.raw(
             "library.restore",
-            obj { putJsonArray("ids") { ids.forEach { add(it) } } })
+            obj { putJsonArray("ids") { ids.forEach { add(it) } } },
+        )
     }
 
     fun purge(ids: List<String>) = op("Deleting…", "Couldn't delete") {
         core.raw(
             "library.purge",
-            obj { putJsonArray("ids") { ids.forEach { add(it) } } })
+            obj { putJsonArray("ids") { ids.forEach { add(it) } } },
+        )
     }
 
     fun emptyTrash() = op("Emptying trash…", "Couldn't empty trash") { core.raw("library.empty_trash") }

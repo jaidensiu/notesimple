@@ -20,6 +20,7 @@ class NotesimpleApp : Application() {
         val am = getSystemService(ActivityManager::class.java)
         val platform = object : AppPlatform {
             override val libraryRoot = File(filesDir, "library").absolutePath
+
             // loaded by soname: libs stay uncompressed inside the APK, so there may be no file on disk
             override val pdfiumPath = "libpdfium.so"
             override val cacheDir = this@NotesimpleApp.cacheDir.absolutePath

@@ -96,7 +96,12 @@ data class Bounds(val l: Float, val t: Float, val r: Float, val b: Float) {
 data class LassoResult(val ids: List<String>, val bounds: Bounds)
 
 @Serializable
-data class ExportResult(val path: String, val size: Long = 0, val pages: Int = 0, val warnings: List<String> = emptyList())
+data class ExportResult(
+    val path: String,
+    val size: Long = 0,
+    val pages: Int = 0,
+    val warnings: List<String> = emptyList(),
+)
 
 @Serializable
 data class SearchHit(val notebook: String, val page: String, val kind: String = "", val snippet: String = "")
@@ -105,10 +110,19 @@ data class SearchHit(val notebook: String, val page: String, val kind: String = 
 data class JobStatus(val done: Long = 0, val total: Long = 0, val phase: String = "")
 
 @Serializable
-data class InitInfo(val format: Int = 0, val version: String = "", val pdf: Boolean = false, @SerialName("pdf_error") val pdfError: String? = null)
+data class InitInfo(
+    val format: Int = 0,
+    val version: String = "",
+    val pdf: Boolean = false,
+    @SerialName("pdf_error") val pdfError: String? = null,
+)
 
 enum class Tool(val code: Int, val wire: String) {
-    Ballpoint(0, "ballpoint"), Fountain(1, "fountain"), Marker(2, "marker"), Pencil(3, "pencil"), Highlighter(4, "highlighter")
+    Ballpoint(0, "ballpoint"),
+    Fountain(1, "fountain"),
+    Marker(2, "marker"),
+    Pencil(3, "pencil"),
+    Highlighter(4, "highlighter"),
 }
 
 @Serializable

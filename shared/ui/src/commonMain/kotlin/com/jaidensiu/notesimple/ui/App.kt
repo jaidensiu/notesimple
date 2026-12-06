@@ -18,10 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.compose.ui.unit.IntOffset
 import com.jaidensiu.notesimple.di.AppGraph
 import com.jaidensiu.notesimple.library.LibraryViewModel
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
@@ -61,7 +61,13 @@ fun App(graph: AppGraph) {
                 // Library lives for the whole app; each open notebook gets its own store, cleared when it closes.
                 if (shown == null) {
                     saved.SaveableStateProvider("library") {
-                        LibraryScreen(vm = library, onOpen = { if (it !in library.state.value.savingNotebooks) openId = it })
+                        LibraryScreen(vm = library, onOpen = {
+                            if (it !in
+                                library.state.value.savingNotebooks
+                            ) {
+                                openId = it
+                            }
+                        })
                     }
                 } else {
                     ScopedViewModels(shown) {

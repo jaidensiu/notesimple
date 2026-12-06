@@ -26,7 +26,6 @@ import com.jaidensiu.notesimple.canvas.CanvasHost
 import com.jaidensiu.notesimple.canvas.InkDraw
 import com.jaidensiu.notesimple.canvas.PointerAction
 import com.jaidensiu.notesimple.canvas.PointerKind
-import com.jaidensiu.notesimple.core.PlatformImage
 import java.util.IdentityHashMap
 
 /**
@@ -36,7 +35,10 @@ import java.util.IdentityHashMap
 fun inkCanvas(context: Context, engine: CanvasEngine): View {
     val ink = InkCanvasView(context, engine)
     // on top of the window so the canvas below isn't punched out; it never takes touches (not clickable)
-    val overlay = SurfaceView(context).apply { setZOrderOnTop(true); holder.setFormat(PixelFormat.TRANSLUCENT) }
+    val overlay = SurfaceView(context).apply {
+        setZOrderOnTop(true)
+        holder.setFormat(PixelFormat.TRANSLUCENT)
+    }
     ink.useFrontBuffer(overlay)
     return FrameLayout(context).apply {
         addView(ink, MATCH_PARENT, MATCH_PARENT)
@@ -51,7 +53,9 @@ fun inkCanvas(context: Context, engine: CanvasEngine): View {
  * regular view draws them.
  */
 @SuppressLint("ViewConstructor")
-class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(context), CanvasHost {
+class InkCanvasView(context: Context, private val engine: CanvasEngine) :
+    View(context),
+    CanvasHost {
     private val predictor = MotionEventPredictor.newInstance(this)
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -61,6 +65,7 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
     private val rect = RectF()
     private val inkPaths = InkPaths()
     private var front: CanvasFrontBufferedRenderer<InkDraw>? = null
+
     /** The front buffer shows the wet stroke; the view skips it and commits once the stroke is gone. */
     private var frontActive = false
     private var animating = false
@@ -73,21 +78,35 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
 
     fun useFrontBuffer(overlay: SurfaceView) {
         front = try {
-            CanvasFrontBufferedRenderer(overlay, object : CanvasFrontBufferedRenderer.Callback<InkDraw> {
-                private val paths = InkPaths() // render thread only
-                private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-                override fun onDrawFrontBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, param: InkDraw) {
-                    // the front buffer keeps its pixels: redraw the whole stroke so retracted predictions vanish
-                    canvas.drawColor(0, PorterDuff.Mode.CLEAR)
-                    paths.draw(canvas, param, paint)
-                    paths.endFrame()
-                }
-                override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<InkDraw>) {
-                    // finished ink is drawn by the view below (pending, then tiles): keep this layer empty
-                    canvas.drawColor(0, PorterDuff.Mode.CLEAR)
-                    paths.endFrame()
-                }
-            })
+            CanvasFrontBufferedRenderer(
+                overlay,
+                object : CanvasFrontBufferedRenderer.Callback<InkDraw> {
+                    private val paths = InkPaths() // render thread only
+                    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                    override fun onDrawFrontBufferedLayer(
+                        canvas: Canvas,
+                        bufferWidth: Int,
+                        bufferHeight: Int,
+                        param: InkDraw,
+                    ) {
+                        // the front buffer keeps its pixels: redraw the whole stroke so retracted predictions vanish
+                        canvas.drawColor(0, PorterDuff.Mode.CLEAR)
+                        paths.draw(canvas, param, paint)
+                        paths.endFrame()
+                    }
+
+                    override fun onDrawMultiBufferedLayer(
+                        canvas: Canvas,
+                        bufferWidth: Int,
+                        bufferHeight: Int,
+                        params: Collection<InkDraw>,
+                    ) {
+                        // finished ink is drawn by the view below (pending, then tiles): keep this layer empty
+                        canvas.drawColor(0, PorterDuff.Mode.CLEAR)
+                        paths.endFrame()
+                    }
+                },
+            )
         } catch (e: Throwable) {
             Log.w("InkCanvasView", "front-buffered ink unavailable, drawing wet ink in the view", e)
             null
@@ -113,7 +132,12 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
         val choreographer = Choreographer.getInstance()
         choreographer.postFrameCallback(object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
-                if (engine.animate(frameTimeNanos / 1_000_000)) choreographer.postFrameCallback(this) else animating = false
+                if (engine.animate(frameTimeNanos / 1_000_000)) {
+                    choreographer.postFrameCallback(this)
+                } else {
+                    animating =
+                        false
+                }
             }
         })
     }
@@ -131,13 +155,28 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
     }
 
     private fun kindOf(ev: MotionEvent, i: Int) = when (ev.getToolType(i)) {
-        MotionEvent.TOOL_TYPE_STYLUS -> if (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) PointerKind.StylusEraser else PointerKind.Stylus
+        MotionEvent.TOOL_TYPE_STYLUS -> if (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY !=
+            0
+        ) {
+            PointerKind.StylusEraser
+        } else {
+            PointerKind.Stylus
+        }
+
         MotionEvent.TOOL_TYPE_ERASER -> PointerKind.StylusEraser
         MotionEvent.TOOL_TYPE_MOUSE -> PointerKind.Mouse
         else -> PointerKind.Finger
     }
 
-    private fun sample(ev: MotionEvent, i: Int) = floatArrayOf(ev.getX(i), ev.getY(i), ev.getPressure(i), (ev.eventTime - t0).toFloat())
+    private fun sample(ev: MotionEvent, i: Int) = floatArrayOf(
+        ev.getX(i),
+        ev.getY(i),
+        ev.getPressure(i),
+        (
+            ev.eventTime -
+                t0
+            ).toFloat(),
+    )
 
     private fun samplesWithHistory(ev: MotionEvent, i: Int): FloatArray {
         val n = ev.historySize
@@ -148,7 +187,10 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
             out[h * 4 + 2] = ev.getHistoricalPressure(i, h)
             out[h * 4 + 3] = (ev.getHistoricalEventTime(h) - t0).toFloat()
         }
-        out[n * 4] = ev.getX(i); out[n * 4 + 1] = ev.getY(i); out[n * 4 + 2] = ev.getPressure(i); out[n * 4 + 3] = (ev.eventTime - t0).toFloat()
+        out[n * 4] = ev.getX(i)
+        out[n * 4 + 1] = ev.getY(i)
+        out[n * 4 + 2] = ev.getPressure(i)
+        out[n * 4 + 3] = (ev.eventTime - t0).toFloat()
         return out
     }
 
@@ -165,18 +207,28 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
                 val i = ev.actionIndex
                 engine.pointer(ev.getPointerId(i), PointerAction.Down, kindOf(ev, i), sample(ev, i))
             }
+
             MotionEvent.ACTION_MOVE -> {
                 val predicted = if (ev.pointerCount == 1) predictor.predict() else null
                 for (i in 0 until ev.pointerCount) {
-                    val p = predicted?.let { pe -> FloatArray(4).also { it[0] = pe.getX(0); it[1] = pe.getY(0); it[2] = pe.getPressure(0); it[3] = (pe.eventTime - t0).toFloat() } }
+                    val p = predicted?.let { pe ->
+                        FloatArray(4).also {
+                            it[0] = pe.getX(0)
+                            it[1] = pe.getY(0)
+                            it[2] = pe.getPressure(0)
+                            it[3] = (pe.eventTime - t0).toFloat()
+                        }
+                    }
                     engine.pointer(ev.getPointerId(i), PointerAction.Move, kindOf(ev, i), samplesWithHistory(ev, i), p)
                 }
                 predicted?.recycle()
             }
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val i = ev.actionIndex
                 engine.pointer(ev.getPointerId(i), PointerAction.Up, kindOf(ev, i), sample(ev, i))
             }
+
             MotionEvent.ACTION_CANCEL -> for (i in 0 until ev.pointerCount) {
                 engine.pointer(ev.getPointerId(i), PointerAction.Cancel, kindOf(ev, i), sample(ev, i))
             }
@@ -187,7 +239,10 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
     override fun onGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.isFromSource(InputDevice.SOURCE_CLASS_POINTER) && ev.actionMasked == MotionEvent.ACTION_SCROLL) {
             val step = 64f * resources.displayMetrics.density
-            engine.scrollBy(-ev.getAxisValue(MotionEvent.AXIS_HSCROLL) * step, -ev.getAxisValue(MotionEvent.AXIS_VSCROLL) * step)
+            engine.scrollBy(
+                -ev.getAxisValue(MotionEvent.AXIS_HSCROLL) * step,
+                -ev.getAxisValue(MotionEvent.AXIS_VSCROLL) * step,
+            )
             return true
         }
         return super.onGenericMotionEvent(ev)
@@ -199,7 +254,8 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
         val d = resources.displayMetrics.density
         for (p in f.pages) {
             canvas.drawRect(p.left + d, p.top + 2 * d, p.right + d, p.bottom + 2 * d, shadow)
-            fill.color = p.paper.toInt(); fill.blendMode = null
+            fill.color = p.paper.toInt()
+            fill.blendMode = null
             canvas.drawRect(p.left, p.top, p.right, p.bottom, fill)
             for (t in p.tiles) {
                 rect.set(t.left, t.top, t.right, t.bottom)
@@ -223,17 +279,27 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) : View(c
         line.strokeWidth = 1.5f * d
         f.lasso?.let { pts ->
             if (pts.size >= 4) {
-                val path = Path().apply { moveTo(pts[0], pts[1]); var i = 2; while (i + 1 < pts.size) { lineTo(pts[i], pts[i + 1]); i += 2 } }
-                line.color = 0xFF2F5BEA.toInt(); line.pathEffect = dash
+                val path = Path().apply {
+                    moveTo(pts[0], pts[1])
+                    var i = 2
+                    while (i + 1 < pts.size) {
+                        lineTo(pts[i], pts[i + 1])
+                        i += 2
+                    }
+                }
+                line.color = 0xFF2F5BEA.toInt()
+                line.pathEffect = dash
                 canvas.drawPath(path, line)
             }
         }
         f.selection?.let { s ->
-            line.color = 0xFF2F5BEA.toInt(); line.pathEffect = dash
+            line.color = 0xFF2F5BEA.toInt()
+            line.pathEffect = dash
             canvas.drawRect(s[0], s[1], s[2], s[3], line)
         }
         f.cursor?.let { c ->
-            line.color = 0x99000000.toInt(); line.pathEffect = null
+            line.color = 0x99000000.toInt()
+            line.pathEffect = null
             canvas.drawCircle(c[0], c[1], c[2], line)
         }
         line.pathEffect = null

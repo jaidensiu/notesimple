@@ -188,6 +188,16 @@ NOTESIMPLE_PDFIUM="$PWD/third_party/pdfium/mac-arm64/lib/libpdfium.dylib" \
   cargo test --manifest-path core/Cargo.toml --test pdf_e2e
 ```
 
+### Kotlin formatting
+
+Android Studio and IntelliJ install the pre-commit hook during Gradle sync. For a command-line checkout, run
+`./scripts/install-git-hooks.sh` from the repository root. The hook runs `ktlintCheck` before each commit.
+
+```bash
+./gradlew ktlintFormat
+./gradlew ktlintCheck
+```
+
 ## Notes
 
 * All data stays **on the device**. There is no cloud, no account, and no analytics.

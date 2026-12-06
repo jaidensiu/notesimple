@@ -55,6 +55,7 @@ class NotebookViewModel(
     private val _engine = MutableStateFlow<CanvasEngine?>(null)
     val engine: StateFlow<CanvasEngine?> = _engine.asStateFlow()
     private val _exported = MutableStateFlow<ExportResult?>(null)
+
     /** Last finished export, for the UI to share; cleared with [consumeExport]. */
     val exported: StateFlow<ExportResult?> = _exported.asStateFlow()
     private var session: NotebookSession? = null
@@ -68,7 +69,8 @@ class NotebookViewModel(
                 session = s
                 val st = s.state.value
                 val e = CanvasEngine(viewModelScope, s, renderDispatcher, platform.tileCacheBytes) { what, err ->
-                    println("Notesimple error: $what\n${err.stackTraceToString()}") // full trace for Xcode console / logcat
+                    // Full trace for the Xcode console and logcat.
+                    println("Notesimple error: $what\n${err.stackTraceToString()}")
                     message("$what: ${err.message ?: err::class.simpleName}")
                 }
                 e.restorePosition(st.meta.lastPage, st.meta.lastZoom)
@@ -76,15 +78,28 @@ class NotebookViewModel(
                 _engine.value = e
                 val elsewhere = st.elsewhere
                 val notice = when {
-                    elsewhere != null -> "This notebook was recently open on ${elsewhere.device}. Edits from both devices may conflict."
+                    elsewhere != null ->
+                        "This notebook was recently open on ${elsewhere.device}. " +
+                            "Edits from both devices may conflict."
+
                     st.recovered > 0 -> "Recovered ${st.recovered} unsaved edits."
-                    st.corrupt.isNotEmpty() -> "${st.corrupt.size} damaged page(s) were set aside; the rest opened normally."
+                    st.corrupt.isNotEmpty() ->
+                        "${st.corrupt.size} damaged page(s) were set aside; the rest opened normally."
+
                     st.readOnly -> "Created by a newer version. Opened read-only."
                     else -> null
                 }
                 _ui.update { it.copy(loading = false, notice = notice) }
                 s.state.collect { cur ->
-                    _ui.update { it.copy(title = cur.meta.title, readOnly = cur.readOnly, pageCount = cur.pages.size, canUndo = cur.canUndo, canRedo = cur.canRedo) }
+                    _ui.update {
+                        it.copy(
+                            title = cur.meta.title,
+                            readOnly = cur.readOnly,
+                            pageCount = cur.pages.size,
+                            canUndo = cur.canUndo,
+                            canRedo = cur.canRedo,
+                        )
+                    }
                 }
             } catch (e: Throwable) {
                 _ui.update { it.copy(loading = false, error = e.message ?: e.toString()) }
@@ -117,7 +132,10 @@ class NotebookViewModel(
     fun deleteCurrentPage() = launchEdit("Couldn't delete the page") { s ->
         val idx = _engine.value?.currentPage?.value ?: return@launchEdit
         val page = s.pages.getOrNull(idx) ?: return@launchEdit
-        if (s.pages.size <= 1) { message("A notebook needs at least one page"); return@launchEdit }
+        if (s.pages.size <= 1) {
+            message("A notebook needs at least one page")
+            return@launchEdit
+        }
         s.deletePages(listOf(page.id))
     }
 
@@ -143,7 +161,9 @@ class NotebookViewModel(
         }
     }
 
-    fun consumeExport() { _exported.value = null }
+    fun consumeExport() {
+        _exported.value = null
+    }
 
     override fun onCleared() {
         val e = _engine.value
@@ -174,6 +194,14 @@ class NotebookViewModel(
     }
 
     companion object {
-        fun sanitize(name: String) = name.map { if (it.isLetterOrDigit() || it in " -_.()") it else '_' }.joinToString("").trim().take(80).ifBlank { "Notebook" }
+        fun sanitize(name: String) = name.map {
+            if (it.isLetterOrDigit() ||
+                it in " -_.()"
+            ) {
+                it
+            } else {
+                '_'
+            }
+        }.joinToString("").trim().take(80).ifBlank { "Notebook" }
     }
 }

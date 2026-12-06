@@ -31,7 +31,10 @@ actual fun CanvasView(engine: CanvasEngine, modifier: Modifier) {
         modifier = modifier,
         onRelease = { it.dispose() },
         // touches go straight to the canvas: no cooperative delay, Compose never scrolls it
-        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative, isNativeAccessibilityEnabled = false),
+        properties = UIKitInteropProperties(
+            interactionMode = UIKitInteropInteractionMode.NonCooperative,
+            isNativeAccessibilityEnabled = false,
+        ),
     )
 }
 
@@ -49,10 +52,23 @@ internal fun topViewController(): UIViewController? {
     return vc
 }
 
-private class PickerDelegate(val onPicked: (List<PickedFile>) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
+private class PickerDelegate(val onPicked: (List<PickedFile>) -> Unit) :
+    NSObject(),
+    UIDocumentPickerDelegateProtocol {
     override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
         // asCopy = true: these are private copies in our tmp/ Inbox, readable without security scopes
-        onPicked(didPickDocumentsAtURLs.mapNotNull { (it as? NSURL)?.let { u -> u.path?.let { p -> PickedFile(p, u.lastPathComponent ?: "Document.pdf") } } })
+        onPicked(
+            didPickDocumentsAtURLs.mapNotNull {
+                (it as? NSURL)?.let { u ->
+                    u.path?.let { p ->
+                        PickedFile(
+                            p,
+                            u.lastPathComponent ?: "Document.pdf",
+                        )
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -81,7 +97,11 @@ actual fun rememberFileSharer(): (path: String, mime: String) -> Unit = remember
     { path, _ ->
         val vc = topViewController()
         if (vc != null) {
-            val sheet = UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(path)), applicationActivities = null)
+            val sheet =
+                UIActivityViewController(
+                    activityItems = listOf(NSURL.fileURLWithPath(path)),
+                    applicationActivities = null,
+                )
             // iPad presents share sheets as popovers and crashes without an anchor
             sheet.popoverPresentationController?.let { pop ->
                 pop.sourceView = vc.view
