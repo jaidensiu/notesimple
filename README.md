@@ -24,9 +24,9 @@ pen input, and a Rust core for the document model, storage, ink geometry, and PD
 
 ## Motivation
 
-Most note-taking apps with good pen input are tied to one platform, a subscription, or a cloud account. Notesimple is
-**local-first**: your notebooks live on your device, there is no sign-in, and nothing leaves the device unless you
-export or share it.
+I wanted to build a high-quality, local-first app for handwritten notes and PDF annotation with no subscription. I also
+wanted to explore the tradeoffs for sharing code in Kotlin Multiplatform and Rust. Kotlin Multiplatform lets both apps
+share the UI and canvas behavior, and Rust gives them one native engine for latency-sensitive ink and PDF rendering.
 
 ## Demo
 
@@ -90,9 +90,9 @@ flowchart TD
     iosInk <--> engine
     models --> bindings
     engine --> bindings
-    bindings -->|Android JNI| rust["Rust core<br/>Document model, ink geometry, rendering, PDF export"]
+    bindings -->|Android JNI| rust["Rust core: document model, ink geometry, rendering, PDF export"]
     bindings -->|iOS C interop| rust
-    rust --> storage["On-device storage<br/>Notebook files, journals, and SQLite library index"]
+    rust --> storage["On-device storage: notebook files, journals, and SQLite library index"]
 ```
 
 ## Tech Stack
