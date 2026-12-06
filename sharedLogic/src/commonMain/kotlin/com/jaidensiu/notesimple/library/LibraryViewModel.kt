@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,9 +28,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class LibraryFilter { All, Favorites, Trash }
 
@@ -65,6 +69,7 @@ data class LibraryUiState(
 sealed interface LibraryEvent {
     data class Opened(val id: String) : LibraryEvent
     data class Message(val text: String) : LibraryEvent
+
     /** Import found an existing copy; the UI asks whether to import again. */
     data class Duplicate(val path: String, val title: String?) : LibraryEvent
     data class NeedsPassword(val path: String, val title: String?, val retry: Boolean) : LibraryEvent
@@ -85,7 +90,9 @@ class LibraryViewModel(
     private var searchJob: Job? = null
     private val listingMutex = Mutex()
 
-    init { viewModelScope.launch { refreshListing() } }
+    init {
+        viewModelScope.launch { refreshListing() }
+    }
 
     fun consume(e: LibraryEvent) = _events.update { it - e }
     private fun emit(e: LibraryEvent) = _events.update { it + e }
@@ -123,10 +130,22 @@ class LibraryViewModel(
     fun setQuery(q: String) {
         _state.update { it.copy(query = q) }
         searchJob?.cancel()
-        if (q.isBlank()) { _state.update { it.copy(hits = emptyList()) }; return }
+        if (q.isBlank()) {
+            _state.update { it.copy(hits = emptyList()) }; return
+        }
         searchJob = viewModelScope.launch {
-            delay(200)
-            val hits = runCatching { core.call<List<SearchHit>>("library.search") { put("query", q); put("limit", 200) } }
+            delay(200.milliseconds)
+            val hits = runCatching {
+                core.call<List<SearchHit>>("library.search") {
+                    put("query", q)
+                    put("limit", 200)
+                }
+            }
+                .onFailure {
+                    if (it is CancellationException) {
+                        ensureActive()
+                    }
+                }
                 .getOrElse { emit(LibraryEvent.Message("Search failed: ${it.message}")); emptyList() }
             _state.update { it.copy(hits = hits) }
         }
@@ -160,7 +179,13 @@ class LibraryViewModel(
     }
 
     /** [path] is a local file the app may read (picker results are copied into the cache first). */
-    fun importPdf(path: String, title: String?, password: String? = null, allowDuplicate: Boolean = false, open: Boolean = true) =
+    fun importPdf(
+        path: String,
+        title: String?,
+        password: String? = null,
+        allowDuplicate: Boolean = false,
+        open: Boolean = true
+    ) =
         op("Importing…", "Import failed") {
             try {
                 val meta = core.call<NotebookEntry>("library.import_pdf") {
@@ -188,11 +213,27 @@ class LibraryViewModel(
         core.raw("library.update", obj { put("id", id); put("favorite", favorite) })
     }
 
-    fun trash(ids: List<String>) = op(null, "Couldn't move to trash") { core.raw("library.trash", obj { putJsonArray("ids") { ids.forEach { add(it) } } }) }
-    fun restore(ids: List<String>) = op(null, "Couldn't restore") { core.raw("library.restore", obj { putJsonArray("ids") { ids.forEach { add(it) } } }) }
-    fun purge(ids: List<String>) = op("Deleting…", "Couldn't delete") { core.raw("library.purge", obj { putJsonArray("ids") { ids.forEach { add(it) } } }) }
+    fun trash(ids: List<String>) = op(null, "Couldn't move to trash") {
+        core.raw(
+            "library.trash",
+            obj { putJsonArray("ids") { ids.forEach { add(it) } } })
+    }
+
+    fun restore(ids: List<String>) = op(null, "Couldn't restore") {
+        core.raw(
+            "library.restore",
+            obj { putJsonArray("ids") { ids.forEach { add(it) } } })
+    }
+
+    fun purge(ids: List<String>) = op("Deleting…", "Couldn't delete") {
+        core.raw(
+            "library.purge",
+            obj { putJsonArray("ids") { ids.forEach { add(it) } } })
+    }
+
     fun emptyTrash() = op("Emptying trash…", "Couldn't empty trash") { core.raw("library.empty_trash") }
-    fun duplicate(id: String) = op("Duplicating…", "Couldn't duplicate") { core.raw("library.duplicate", obj { put("id", id) }) }
+    fun duplicate(id: String) =
+        op("Duplicating…", "Couldn't duplicate") { core.raw("library.duplicate", obj { put("id", id) }) }
 
     private val thumbs = HashMap<String, ByteArray>()
 
@@ -206,5 +247,5 @@ class LibraryViewModel(
         return png
     }
 
-    private fun obj(b: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) = kotlinx.serialization.json.buildJsonObject(b)
+    private fun obj(b: JsonObjectBuilder.() -> Unit) = buildJsonObject(b)
 }

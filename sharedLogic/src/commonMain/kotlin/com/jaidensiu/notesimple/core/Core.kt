@@ -14,7 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
 
 /** A failure reported by the Rust core, with its stable error code (io, no_space, password, duplicate, ...). */
-class CoreException(val code: String, message: String, val method: String) : Exception("$method failed [$code]: $message")
+class CoreException(val code: String, message: String, method: String) : Exception("$method failed [$code]: $message")
 
 val CoreJson = Json {
     ignoreUnknownKeys = true

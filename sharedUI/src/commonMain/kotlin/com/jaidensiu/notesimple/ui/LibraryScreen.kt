@@ -309,7 +309,7 @@ private fun EmptyState(filter: LibraryFilter, query: String, onNew: () -> Unit) 
     val (title, body) = when {
         query.isNotBlank() -> "No results" to "Nothing matches “$query”."
         filter == LibraryFilter.Trash -> "Trash is empty" to "Notebooks you delete stay here for 30 days."
-        filter == LibraryFilter.Favorites -> "No favorites yet" to "Star a notebook from its ⋯ menu to keep it here."
+        filter == LibraryFilter.Favorites -> "No favorites yet" to "Tap a notebook’s star in All to keep it here."
         else -> "Start writing" to "Create a notebook, or import a PDF to annotate."
     }
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -404,10 +404,15 @@ private fun NotebookCard(
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
-            if (nb.favorite) {
-                Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp).clip(CircleShape).background(Color(0xE6FFFFFF)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Star, "Favorite", Modifier.size(16.dp), tint = Color(0xFFF2A900))
-                }
+            if (!inTrash) {
+                IconBtn(
+                    icon = if (nb.favorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    label = if (nb.favorite) "Remove ${nb.title} from favorites" else "Add ${nb.title} to favorites",
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0xE6FFFFFF), CircleShape),
+                    enabled = !saving,
+                    tint = if (nb.favorite) Color(0xFF9E6D00) else Color(0xFF59554E),
+                    size = 48.dp,
+                ) { vm.setFavorite(nb.id, !nb.favorite) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
@@ -428,9 +433,6 @@ private fun NotebookCard(
                         SnMenuItem("Delete forever", Icons.Rounded.DeleteOutline, destructive = true) { menu = false; confirmDelete = true }
                     } else {
                         SnMenuItem("Rename", Icons.Rounded.DriveFileRenameOutline) { menu = false; onRename() }
-                        SnMenuItem(if (nb.favorite) "Remove from favorites" else "Add to favorites", if (nb.favorite) Icons.Rounded.StarOutline else Icons.Rounded.Star) {
-                            menu = false; vm.setFavorite(nb.id, !nb.favorite)
-                        }
                         SnMenuItem("Duplicate", Icons.Rounded.ContentCopy) { menu = false; vm.duplicate(nb.id) }
                         SnMenuDivider()
                         SnMenuItem("Move to trash", Icons.Rounded.DeleteOutline, destructive = true) { menu = false; vm.trash(listOf(nb.id)) }
@@ -465,7 +467,7 @@ private object Covers {
 private data class CachedCover(val key: String, val image: ImageBitmap)
 
 private data class PaperSize(val label: String, val w: Float, val h: Float)
-private val paperSizes = listOf(PaperSize("A4", 595f, 842f), PaperSize("Letter", 612f, 792f), PaperSize("A5", 420f, 595f))
+private val paperSizes = listOf(PaperSize("Letter", 612f, 792f), PaperSize("A4", 595f, 842f), PaperSize("A5", 420f, 595f))
 private val templates = listOf("blank" to "Blank", "ruled" to "Ruled", "grid" to "Grid", "dotted" to "Dotted", "cornell" to "Cornell")
 
 @Composable

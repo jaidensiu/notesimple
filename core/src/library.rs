@@ -243,18 +243,22 @@ impl Library {
         read_json(&notebook::meta_path(&self.nb_dir(id)?))
     }
 
-    fn write_meta(&self, id: &str, f: impl FnOnce(&mut NotebookMeta)) -> Result<NotebookMeta> {
+    fn write_meta(&self, id: &str, update_modified: bool, f: impl FnOnce(&mut NotebookMeta)) -> Result<NotebookMeta> {
         if let Some(nb) = self.get_open(id) {
             let mut g = nb.lock().unwrap_or_else(|p| p.into_inner());
             f(&mut g.meta);
-            g.meta.modified = now_ms();
+            if update_modified {
+                g.meta.modified = now_ms();
+            }
             g.save_meta()?;
             return Ok(g.meta.clone());
         }
         let path = notebook::meta_path(&self.nb_dir(id)?);
         let mut m: NotebookMeta = read_json(&path)?;
         f(&mut m);
-        m.modified = now_ms();
+        if update_modified {
+            m.modified = now_ms();
+        }
         write_json(&path, &m)?;
         Ok(m)
     }
@@ -428,13 +432,15 @@ impl Library {
         if t.is_empty() {
             return Err(CoreError::invalid("title cannot be empty"));
         }
-        let m = self.write_meta(id, |m| m.title = t.to_string())?;
+        let m = self.write_meta(id, true, |m| m.title = t.to_string())?;
         let _ = self.index.replace_meta_rows(id, &self.meta_rows(&m));
         Ok(m)
     }
 
     pub fn update(&self, id: &str, folder: Option<String>, tags: Option<Vec<String>>, favorite: Option<bool>) -> Result<NotebookMeta> {
-        let m = self.write_meta(id, |m| {
+        // A favorite-only update should leave the notebook in place in the gallery.
+        let update_modified = favorite.is_none() || folder.is_some() || tags.is_some();
+        let m = self.write_meta(id, update_modified, |m| {
             if let Some(f) = folder {
                 m.folder = f;
             }
@@ -450,7 +456,7 @@ impl Library {
     }
 
     pub fn set_trashed(&self, id: &str, trashed: bool) -> Result<NotebookMeta> {
-        self.write_meta(id, |m| m.trashed = if trashed { Some(now_ms()) } else { None })
+        self.write_meta(id, true, |m| m.trashed = if trashed { Some(now_ms()) } else { None })
     }
 
     /// Permanent delete. Callers confirm with the user first.
