@@ -1,8 +1,11 @@
 # Notesimple
 
-A handwritten notes & PDF annotation app for Android and iOS.
+A handwritten notes and PDF annotation app for Android and iOS.
 
-> 🏆 This project was built for the **Kotlin Multiplatform Contest**.
+This app uses Kotlin Multiplatform for shared business logic, Compose Multiplatform for shared UI, native canvases for
+pen input, and a Rust core for the document model, storage, ink geometry, and PDF rendering and export.
+
+> 🏆 Built for the **[Kotlin Multiplatform Contest](https://kotlinconf.com/contest/)**.
 
 ## Table of Contents
 
@@ -10,6 +13,7 @@ A handwritten notes & PDF annotation app for Android and iOS.
 * [Demo](#demo)
 * [Features](#features)
 * [How It Works](#how-it-works)
+* [Architecture](#architecture)
 * [Tech Stack](#tech-stack)
 * [Project Structure](#project-structure)
 * [Requirements](#requirements)
@@ -18,26 +22,15 @@ A handwritten notes & PDF annotation app for Android and iOS.
 * [Attribution](#attribution)
 * [License](#license)
 
-Notesimple is a **Kotlin Multiplatform (KMP)** app for **handwriting notes** and **annotating PDFs**.
-
-It runs on **Android** and **iOS**. The UI is shared with **Compose Multiplatform**, the ink canvas is native on each
-platform, and a shared **Rust core** handles the document model, storage, ink geometry, and PDF rendering and export.
-
----
-
 ## Motivation
 
 Most note-taking apps with good pen input are tied to one platform, a subscription, or a cloud account. Notesimple is
 **local-first**: your notebooks live on your device, there is no sign-in, and nothing leaves the device unless you
 export or share it.
 
----
-
 ## Demo
 
 TODO: add Android and iOS demos
-
----
 
 ## Features
 
@@ -49,37 +42,65 @@ TODO: add Android and iOS demos
 * **Paper templates**: blank, ruled, grid, dotted and Cornell, in common paper sizes (Letter by default)
 * **Library**: search, favorites, duplicate, rename, and a trash you can restore from
 
----
-
 ## How It Works
 
-1. **Shared UI (Compose Multiplatform)**
-   The library, dialogs, toolbars and menus are one Compose codebase with a custom design system.
+1. **Shared UI (Compose Multiplatform)**: The library, dialogs, toolbars and menus are one Compose codebase with a
+   custom design system.
 
-2. **Native canvas**
-   Ink is drawn by a platform view: an Android `View` with a front-buffered `SurfaceView` overlay, and an iOS `UIView`
-   driven by `CADisplayLink`.
+2. **Native canvas**: Ink is drawn by a platform view: an Android `View` with a front-buffered `SurfaceView` overlay,
+   and an iOS `UIView` driven by `CADisplayLink`.
 
-3. **Canvas engine (Kotlin)**
-   A shared `CanvasEngine` handles zoom, scroll, flings, and page layout, and caches rendered page tiles.
+3. **Canvas engine (Kotlin)**: A shared `CanvasEngine` handles zoom, scroll, flings, and page layout, and caches
+   rendered page tiles.
 
-4. **Rust core over FFI**
-   The core (`core/`) stores notebooks in SQLite, builds stroke outlines, renders tiles with tiny-skia and PDFium, and
-   writes PDF exports. Android calls it over JNI and iOS over a C header through cinterop.
+4. The **Rust core** (`core/`) gives both platforms one native implementation for latency-sensitive stroke geometry
+   and tile rendering, while reusing tiny-skia, PDFium, and rusqlite. It also saves notebook files and journals,
+   indexes the library in SQLite, and exports PDFs.
 
----
+5. **Kotlin Multiplatform** gives the app one Kotlin API for the core through `expect`/`actual` bindings. Android
+   uses JNI and iOS uses a C header through Kotlin/Native cinterop, while JSON serialization and error handling
+   live in the shared Kotlin wrapper.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    accTitle: Notesimple architecture
+    accDescr: Android and iOS host shared Compose screens and native ink views. Shared Kotlin logic calls the Rust core through JNI on Android and C interop on iOS. Rust manages on-device storage, ink geometry, rendering, and PDF export.
+    android["Android app"] --> screens
+    ios["iOS app"] --> screens
+
+    subgraph ui [sharedUI]
+        screens["Compose Multiplatform screens"]
+        screens --> androidInk["Android ink view"]
+        screens --> iosInk["iOS ink view"]
+    end
+
+    subgraph logic [sharedLogic]
+        models["Library and notebook view models"] -->|Core API| bindings["NativeCore bindings"]
+        engine["CanvasEngine and tile cache"] --> bindings
+    end
+
+    screens --> models
+    androidInk <--> engine
+    iosInk <--> engine
+    bindings -->|Android JNI| rust["Rust core<br/>Document model, ink geometry, rendering, PDF export"]
+    bindings -->|iOS C interop| rust
+    rust --> storage["On-device storage<br/>Notebook files, journals, and SQLite library index"]
+```
 
 ## Tech Stack
 
-* **Kotlin Multiplatform** with **Coroutines & Flow**
-* **Compose Multiplatform** and Material 3 (heavily restyled)
-* **Metro** for dependency injection
-* **kotlinx.serialization** for the core's JSON API
-* **Rust**: rusqlite, tiny-skia, pdfium-render
-* **PDFium**: prebuilt binaries from [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries),
-  checksum-pinned
-
----
+* **[Kotlin Multiplatform](https://kotlinlang.org/multiplatform/)** with
+  **[Coroutines & Flow](https://github.com/Kotlin/kotlinx.coroutines)**
+* **[Compose Multiplatform](https://kotlinlang.org/compose-multiplatform/)** and
+  [Material 3](https://kotlinlang.org/api/compose-multiplatform/material3/)
+* **[Metro](https://github.com/ZacSweers/metro)** for dependency injection
+* **[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)** for the core's JSON API
+* **[Rust](https://rust-lang.org/)** with [rusqlite](https://github.com/rusqlite/rusqlite),
+  [tiny-skia](https://github.com/linebender/tiny-skia), and [pdfium-render](https://github.com/ajrcarey/pdfium-render)
+* **[PDFium](https://pdfium.googlesource.com/pdfium/)** with checksum-pinned prebuilt binaries from
+  [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)
 
 ## Project Structure
 
@@ -92,8 +113,6 @@ TODO: add Android and iOS demos
 | `core`        | Rust core: document model, storage, ink geometry, rendering, PDF export        |
 | `scripts`     | `fetch-pdfium.sh`, which downloads and verifies PDFium                         |
 
----
-
 ## Requirements
 
 * **JDK 17+**
@@ -105,8 +124,6 @@ TODO: add Android and iOS demos
   rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim
   cargo install cargo-ndk
   ```
-
----
 
 ## Build & Run
 
@@ -143,22 +160,16 @@ because Kotlin/Native debug builds are much slower.
 cargo test --manifest-path core/Cargo.toml
 ```
 
----
-
 ## Notes
 
 * All data stays **on the device**. There is no cloud, no account, and no analytics.
 * Search in the library matches notebook titles, tags and folders.
 * If the PDF engine can't load on a device, export falls back to page images, and the app tells you.
 
----
-
 ## Attribution
 
 App icon: <a href="https://www.flaticon.com/free-icons/pencil" title="pencil icons">Pencil icons created by
 Sympnoiaicon - Flaticon</a>
-
----
 
 ## License
 
