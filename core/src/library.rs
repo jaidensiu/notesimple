@@ -432,7 +432,7 @@ impl Library {
         if t.is_empty() {
             return Err(CoreError::invalid("title cannot be empty"));
         }
-        let m = self.write_meta(id, true, |m| m.title = t.to_string())?;
+        let m = self.write_meta(id, false, |m| m.title = t.to_string())?;
         let _ = self.index.replace_meta_rows(id, &self.meta_rows(&m));
         Ok(m)
     }
