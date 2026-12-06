@@ -4,19 +4,18 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.kotlinSerialization)
-    alias(libs.plugins.metro)
 }
 
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-        // Rust core C ABI. The static library itself is linked by the Xcode app target, not here.
+        // Xcode links the Rust static library into the iOS app.
         target.compilations.getByName("main").cinterops.create("notesimpleCore") {
             definitionFile.set(project.file("src/nativeInterop/cinterop/notesimpleCore.def"))
             includeDirs(rootProject.file("core/include"))
         }
     }
     android {
-        namespace = "com.jaidensiu.notesimple.sharedLogic"
+        namespace = "com.jaidensiu.notesimple.shared.core"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -25,9 +24,6 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
-        }
-        withHostTest {
-            isIncludeAndroidResources = true
         }
     }
     compilerOptions {
@@ -38,15 +34,6 @@ kotlin {
         commonMain.dependencies {
             api(libs.coroutines.core)
             api(libs.serialization.json)
-            api(libs.androidx.lifecycle.viewmodel)
-            api(libs.metrox.viewmodel)
-        }
-        androidMain.dependencies {
-            implementation(libs.coroutines.android)
-        }
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.coroutines.test)
         }
     }
 }

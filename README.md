@@ -70,20 +70,26 @@ flowchart TD
     android["Android app"] --> screens
     ios["iOS app"] --> screens
 
-    subgraph ui [sharedUI]
+    subgraph ui [":shared:ui"]
         screens["Compose Multiplatform screens"]
         screens --> androidInk["Android ink view"]
         screens --> iosInk["iOS ink view"]
     end
 
-    subgraph logic [sharedLogic]
-        models["Library and notebook view models"] -->|Core API| bindings["NativeCore bindings"]
-        engine["CanvasEngine and tile cache"] --> bindings
+    subgraph common [":shared:common"]
+        models["Library and notebook view models"]
+        engine["CanvasEngine and tile cache"]
+    end
+
+    subgraph kotlinCore [":shared:core"]
+        bindings["Kotlin API and NativeCore bindings"]
     end
 
     screens --> models
     androidInk <--> engine
     iosInk <--> engine
+    models --> bindings
+    engine --> bindings
     bindings -->|Android JNI| rust["Rust core<br/>Document model, ink geometry, rendering, PDF export"]
     bindings -->|iOS C interop| rust
     rust --> storage["On-device storage<br/>Notebook files, journals, and SQLite library index"]
@@ -104,14 +110,15 @@ flowchart TD
 
 ## Project Structure
 
-| Module        | What it contains                                                               |
-|---------------|--------------------------------------------------------------------------------|
-| `androidApp`  | Android entry point (`MainActivity`), launcher icons, Rust build task          |
-| `iosApp`      | Xcode project, SwiftUI entry point, build scripts for the Rust core and PDFium |
-| `sharedUI`    | Compose screens and design system, plus the native ink canvas views            |
-| `sharedLogic` | View models, canvas engine, tile cache, and the Kotlin bindings to the core    |
-| `core`        | Rust core: document model, storage, ink geometry, rendering, PDF export        |
-| `scripts`     | `fetch-pdfium.sh`, which downloads and verifies PDFium                         |
+| Module           | What it contains                                                               |
+|------------------|--------------------------------------------------------------------------------|
+| `:androidApp`    | Android entry point (`MainActivity`), launcher icons, Rust build task          |
+| `iosApp`         | Xcode project, SwiftUI entry point, build scripts for the Rust core and PDFium |
+| `:shared:ui`     | Compose screens, design system, and native ink canvas views                    |
+| `:shared:common` | View models, app dependency graph, notebook session, canvas engine, tile cache |
+| `:shared:core`   | Typed Kotlin API, Rust data models, Android JNI and iOS C interop bindings     |
+| `core/`          | Rust document model, storage, ink geometry, rendering, and PDF export          |
+| `scripts`        | `fetch-pdfium.sh`, which downloads and verifies PDFium                         |
 
 ## Requirements
 
@@ -151,8 +158,8 @@ Build a debug APK only:
 2. Pick a simulator or a connected device
 3. Press **Run**
 
-Xcode build phases compile the Rust core and embed PDFium. Use the **Release** configuration to judge performance,
-because Kotlin/Native debug builds are much slower.
+Xcode build phases compile the Rust core, embed PDFium, and build the `NotesimpleKit` framework from `:shared:ui`.
+Use the **Release** configuration to judge performance, because Kotlin/Native debug builds are much slower.
 
 ### Rust core
 

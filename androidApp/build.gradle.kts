@@ -47,7 +47,7 @@ val buildRustCore = tasks.register<Exec>("buildRustCore") {
 tasks.named("preBuild") { dependsOn(buildRustCore) }
 
 dependencies {
-    implementation(project(":sharedUI"))
+    implementation(project(":shared:ui"))
     implementation(libs.androidx.fragment)
 
     implementation(libs.androidx.activity.compose)

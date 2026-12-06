@@ -74,8 +74,9 @@ class NotebookViewModel(
                 e.restorePosition(st.meta.lastPage, st.meta.lastZoom)
                 e.onStylusDetected = { _ui.update { it.copy(tools = e.tools) } }
                 _engine.value = e
+                val elsewhere = st.elsewhere
                 val notice = when {
-                    st.elsewhere != null -> "This notebook was recently open on ${st.elsewhere.device}. Edits from both devices may conflict."
+                    elsewhere != null -> "This notebook was recently open on ${elsewhere.device}. Edits from both devices may conflict."
                     st.recovered > 0 -> "Recovered ${st.recovered} unsaved edits."
                     st.corrupt.isNotEmpty() -> "${st.corrupt.size} damaged page(s) were set aside; the rest opened normally."
                     st.readOnly -> "Created by a newer version. Opened read-only."
