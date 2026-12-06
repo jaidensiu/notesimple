@@ -154,10 +154,31 @@ Build a debug APK only:
 Xcode build phases compile the Rust core and embed PDFium. Use the **Release** configuration to judge performance,
 because Kotlin/Native debug builds are much slower.
 
-### Tests
+### Rust core
+
+Run these from the repository root to work on the Rust core directly. Gradle and Xcode build the core for their
+respective platforms as part of the app build.
 
 ```bash
+# Check compilation without building binaries
+cargo check --manifest-path core/Cargo.toml
+
+# Build an optimized library for the host machine
+cargo build --release --manifest-path core/Cargo.toml
+
+# Run the Rust tests
 cargo test --manifest-path core/Cargo.toml
+
+# Clear generated artifacts in core/target
+cargo clean --manifest-path core/Cargo.toml --target-dir core/target
+```
+
+The PDF end-to-end test requires `NOTESIMPLE_PDFIUM` to point to a host PDFium library. On Apple Silicon Macs, run:
+
+```bash
+./scripts/fetch-pdfium.sh
+NOTESIMPLE_PDFIUM="$PWD/third_party/pdfium/mac-arm64/lib/libpdfium.dylib" \
+  cargo test --manifest-path core/Cargo.toml --test pdf_e2e
 ```
 
 ## Notes
