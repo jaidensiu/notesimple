@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.ArrowBackIosNew
 import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.IosShare
@@ -76,7 +75,6 @@ import com.jaidensiu.notesimple.canvas.CanvasEngine
 import com.jaidensiu.notesimple.canvas.SelectionInfo
 import com.jaidensiu.notesimple.canvas.ToolKind
 import com.jaidensiu.notesimple.canvas.ToolState
-import com.jaidensiu.notesimple.core.Tool
 import com.jaidensiu.notesimple.notebook.NotebookUi
 import com.jaidensiu.notesimple.notebook.NotebookViewModel
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -361,8 +359,6 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
             penColors.forEach { col -> Swatch(col, t.pen.color == col) { onChange(t.copy(pen = t.pen.copy(color = col))) } }
             VDivider()
             penWidths.forEach { w -> WidthDot(w, t.pen.width == w, 1f, t.pen.color) { onChange(t.copy(pen = t.pen.copy(width = w))) } }
-            VDivider()
-            PenTypePicker(t.pen.tool) { onChange(t.copy(pen = t.pen.copy(tool = it))) }
         }
         ToolKind.Highlighter -> {
             highlighterColors.forEach { col -> Swatch(col, t.highlighter.color == col) { onChange(t.copy(highlighter = t.highlighter.copy(color = col))) } }
@@ -401,26 +397,6 @@ private fun WidthDot(width: Float, selected: Boolean, visualScale: Float, color:
     ) {
         val d = (width * 2.2f * visualScale + 3f).coerceAtMost(22f)
         Box(Modifier.size(d.dp).clip(CircleShape).background(color?.let { Color(it) } ?: c.text))
-    }
-}
-
-@Composable
-private fun PenTypePicker(tool: Tool, onChange: (Tool) -> Unit) {
-    val c = Sn.colors
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.height(36.dp).clip(CircleShape).pressable(label = "Pen type") { open = true }.padding(start = 10.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(tool.name, style = MaterialTheme.typography.labelLarge, color = c.text)
-            Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp), tint = c.textSecondary)
-        }
-        SnMenu(expanded = open, onDismiss = { open = false }) {
-            listOf(Tool.Ballpoint, Tool.Fountain, Tool.Marker, Tool.Pencil).forEach { p ->
-                SnMenuItem(p.name) { open = false; onChange(p) }
-            }
-        }
     }
 }
 
