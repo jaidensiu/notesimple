@@ -253,8 +253,12 @@ private fun Header(
     onEmptyTrash: () -> Unit,
 ) {
     val c = Sn.colors
+    val actionSize = 40.dp
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = actionSize),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 when (state.filter) {
                     LibraryFilter.All -> "Library"
@@ -266,7 +270,7 @@ private fun Header(
                 modifier = Modifier.weight(1f),
             )
             if (state.filter != LibraryFilter.Trash) {
-                IconBtn(Icons.Rounded.PictureAsPdf, "Import PDF", enabled = state.pdfAvailable, onClick = onImport)
+                IconBtn(Icons.Rounded.PictureAsPdf, "Import PDF", enabled = state.pdfAvailable, size = actionSize, onClick = onImport)
                 Spacer(Modifier.width(6.dp))
                 PillButton("New", icon = Icons.Rounded.Add, style = PillStyle.Primary, onClick = onNew)
             }
