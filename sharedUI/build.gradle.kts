@@ -12,10 +12,10 @@ plugins {
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "SupernotesKit"
+            baseName = "NotesimpleKit"
             isStatic = true
             // Swift only calls MainViewController(), so nothing else is exported (the core's cinterop can't be anyway)
-            binaryOption("bundleId", "com.jaidensiu.supernotes.SupernotesKit")
+            binaryOption("bundleId", "com.jaidensiu.notesimple.NotesimpleKit")
         }
     }
     compilerOptions {
@@ -23,7 +23,7 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     android {
-        namespace = "com.jaidensiu.supernotes.sharedUI"
+        namespace = "com.jaidensiu.notesimple.sharedUI"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

@@ -1,4 +1,4 @@
-//! Supernotes shared core. See docs/ARCHITECTURE.md.
+//! Notesimple shared core. See docs/ARCHITECTURE.md.
 
 pub mod api;
 pub mod edit;

@@ -1,11 +1,11 @@
 //! End-to-end core loop against real PDFium: import -> annotate -> render -> export -> verify.
-//! Needs SUPERNOTES_PDFIUM=/path/to/libpdfium; skipped otherwise.
+//! Needs NOTESIMPLE_PDFIUM=/path/to/libpdfium; skipped otherwise.
 
 use std::path::Path;
 
 use serde_json::{Value, json};
-use supernotes_core::api::call;
-use supernotes_core::pdf;
+use notesimple_core::api::call;
+use notesimple_core::pdf;
 
 fn ok(method: &str, args: Value) -> Value {
     let out: Value = serde_json::from_str(&call(method, &args.to_string())).unwrap();
@@ -19,7 +19,7 @@ fn make_source(path: &Path) {
     pdf::with_state(|lib, _| unsafe {
         let doc = lib.FPDF_CreateNewDocument();
         let p1 = lib.FPDFPage_New(doc, 0, 612.0, 792.0);
-        let font = lib.FPDFText_LoadFont(doc, supernotes_core::scene::FONT_BYTES.as_ptr(), supernotes_core::scene::FONT_BYTES.len() as u32, 2, 1);
+        let font = lib.FPDFText_LoadFont(doc, notesimple_core::scene::FONT_BYTES.as_ptr(), notesimple_core::scene::FONT_BYTES.len() as u32, 2, 1);
         let t = lib.FPDFPageObj_CreateTextObj(doc, font, 18.0);
         let w = pdf::to_wide("Hello eigenvalue world");
         lib.FPDFText_SetText(t, w.as_ptr());
@@ -66,8 +66,8 @@ fn dark(p: [u8; 4]) -> bool { p[0] < 80 && p[1] < 80 && p[2] < 80 }
 
 #[test]
 fn core_loop() {
-    let Ok(lib_path) = std::env::var("SUPERNOTES_PDFIUM") else {
-        eprintln!("SUPERNOTES_PDFIUM not set; skipping");
+    let Ok(lib_path) = std::env::var("NOTESIMPLE_PDFIUM") else {
+        eprintln!("NOTESIMPLE_PDFIUM not set; skipping");
         return;
     };
     let dir = tempfile::tempdir().unwrap();
@@ -114,7 +114,7 @@ fn core_loop() {
     // render: the PDF square and the stroke both land where page geometry says
     let (w, h) = (792u32, 612u32);
     let mut buf = vec![0u8; (w * h * 4) as usize];
-    supernotes_core::api::render_tile(&id, p2, 1.0, 0.0, 0.0, w, h, 0, &mut buf).unwrap();
+    notesimple_core::api::render_tile(&id, p2, 1.0, 0.0, 0.0, w, h, 0, &mut buf).unwrap();
     assert!(dark(pixel(&buf, w, (sx + 15.0) as u32, (sy + 15.0) as u32)), "PDF content at the expected base position");
     let red = pixel(&buf, w, (sx - 30.0) as u32, sy as u32);
     assert!(red[0] > 200 && red[1] < 80, "stroke rendered at its base position: {red:?}");
@@ -141,7 +141,7 @@ fn core_loop() {
     .unwrap();
     let mut ebuf = vec![0u8; (w * h * 4) as usize];
     ebuf.fill(255);
-    pdf::render(&out_s, 1, &supernotes_core::model::Affine::IDENTITY, &mut ebuf, w, h, true).unwrap();
+    pdf::render(&out_s, 1, &notesimple_core::model::Affine::IDENTITY, &mut ebuf, w, h, true).unwrap();
     assert!(dark(pixel(&ebuf, w, (sx + 15.0) as u32, (sy + 15.0) as u32)));
     let red = pixel(&ebuf, w, (sx - 30.0) as u32, sy as u32);
     assert!(red[0] > 200 && red[1] < 80, "exported stroke lands on the same spot: {red:?}");
@@ -163,7 +163,7 @@ fn core_loop() {
     // images, archive round trip, search
     let imgs = ok("nb.export_images", json!({ "id": id, "dir": dir.path().join("png"), "dpi": 72 }));
     assert_eq!(imgs.as_array().unwrap().len(), 2);
-    let thumb = supernotes_core::api::thumbnail(&id, None, 120).unwrap();
+    let thumb = notesimple_core::api::thumbnail(&id, None, 120).unwrap();
     assert_eq!(&thumb[1..4], b"PNG");
     ok("nb.close", json!({ "id": id }));
     let archive = dir.path().join("backup.snbz");

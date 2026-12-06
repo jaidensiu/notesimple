@@ -1,4 +1,4 @@
-//! C ABI (iOS, via include/supernotes_core.h) and JNI (Android) entry points.
+//! C ABI (iOS, via include/notesimple_core.h) and JNI (Android) entry points.
 //! Every entry point catches panics so a core bug can never unwind into platform code.
 
 use std::ffi::{CStr, CString, c_char};
@@ -186,12 +186,12 @@ mod jni_bridge {
     use jni::objects::{JByteBuffer, JClass, JFloatArray, JString};
     use jni::sys::{jbyteArray, jfloatArray, jint, jlong, jstring};
 
-    // Kotlin: com.jaidensiu.supernotes.core.NativeCore (object with @JvmStatic externals)
+    // Kotlin: com.jaidensiu.notesimple.core.NativeCore (object with @JvmStatic externals)
 
     fn jstr(env: &mut jni::Env, s: &JString) -> String { s.try_to_string(env).unwrap_or_default() }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_call0(mut env: EnvUnowned, _c: JClass, method: JString, args: JString) -> jstring {
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_call0(mut env: EnvUnowned, _c: JClass, method: JString, args: JString) -> jstring {
         env.with_env(|env| -> jni::errors::Result<jstring> {
             let (m, a) = (jstr(env, &method), jstr(env, &args));
             let out = api::call(&m, &a);
@@ -201,7 +201,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_renderTile0(
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_renderTile0(
         mut env: EnvUnowned,
         _c: JClass,
         notebook: JString,
@@ -232,7 +232,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_strokeOutline0(mut env: EnvUnowned, _c: JClass, params: JFloatArray, points: JFloatArray, n: jint) -> jfloatArray {
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_strokeOutline0(mut env: EnvUnowned, _c: JClass, params: JFloatArray, points: JFloatArray, n: jint) -> jfloatArray {
         env.with_env(|env| -> jni::errors::Result<jfloatArray> {
             let pl = params.len(env)?;
             let mut p = vec![0f32; pl];
@@ -251,7 +251,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_inkBegin0(mut env: EnvUnowned, _c: JClass, params: JFloatArray) -> jlong {
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_inkBegin0(mut env: EnvUnowned, _c: JClass, params: JFloatArray) -> jlong {
         env.with_env(|env| -> jni::errors::Result<jlong> {
             let mut p = vec![0f32; params.len(env)?];
             params.get_region(env, 0, &mut p)?;
@@ -261,7 +261,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_inkUpdate0(
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_inkUpdate0(
         mut env: EnvUnowned,
         _c: JClass,
         handle: jlong,
@@ -295,14 +295,14 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_inkFree0(_env: EnvUnowned, _c: JClass, handle: jlong) {
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_inkFree0(_env: EnvUnowned, _c: JClass, handle: jlong) {
         if handle != 0 {
             drop(unsafe { Box::from_raw(handle as *mut geometry::OutlineBuilder) });
         }
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_jaidensiu_supernotes_core_NativeCore_thumbnail0(mut env: EnvUnowned, _c: JClass, notebook: JString, page: JString, width: jint) -> jbyteArray {
+    pub extern "system" fn Java_com_jaidensiu_notesimple_core_NativeCore_thumbnail0(mut env: EnvUnowned, _c: JClass, notebook: JString, page: JString, width: jint) -> jbyteArray {
         env.with_env(|env| -> jni::errors::Result<jbyteArray> {
             let (nb, pg) = (jstr(env, &notebook), jstr(env, &page));
             let page = if pg.is_empty() { None } else { Some(pg.as_str()) };

@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		D10992764B27C28C37449B3A /* supernotes.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = supernotes.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D10992764B27C28C37449B3A /* notesimple.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = notesimple.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,7 +59,7 @@
 		B66F7B11BE12F48D9494C5C6 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				D10992764B27C28C37449B3A /* supernotes.app */,
+				D10992764B27C28C37449B3A /* notesimple.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -89,7 +89,7 @@
 			packageProductDependencies = (
 			);
 			productName = iosApp;
-			productReference = D10992764B27C28C37449B3A /* supernotes.app */;
+			productReference = D10992764B27C28C37449B3A /* notesimple.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -231,13 +231,13 @@
 				);
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/../core/target/aarch64-apple-ios/release/libsupernotes_core.a",
+					"$(SRCROOT)/../core/target/aarch64-apple-ios/release/libnotesimple_core.a",
 					"-framework",
 					Security,
 				);
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/../core/target/aarch64-apple-ios-sim/release/libsupernotes_core.a",
+					"$(SRCROOT)/../core/target/aarch64-apple-ios-sim/release/libnotesimple_core.a",
 					"-framework",
 					Security,
 				);
@@ -338,13 +338,13 @@
 				);
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/../core/target/aarch64-apple-ios/release/libsupernotes_core.a",
+					"$(SRCROOT)/../core/target/aarch64-apple-ios/release/libnotesimple_core.a",
 					"-framework",
 					Security,
 				);
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
 					"$(inherited)",
-					"$(SRCROOT)/../core/target/aarch64-apple-ios-sim/release/libsupernotes_core.a",
+					"$(SRCROOT)/../core/target/aarch64-apple-ios-sim/release/libnotesimple_core.a",
 					"-framework",
 					Security,
 				);

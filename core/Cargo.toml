@@ -1,9 +1,9 @@
 [package]
-name = "supernotes_core"
+name = "notesimple_core"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "Shared native core for Supernotes: document model, journal, ink geometry, PDF rendering and export."
+description = "Shared native core for Notesimple: document model, journal, ink geometry, PDF rendering and export."
 
 [lib]
 crate-type = ["staticlib", "cdylib", "rlib"]

@@ -10,13 +10,13 @@ plugins {
 kotlin {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         // Rust core C ABI. The static library itself is linked by the Xcode app target, not here.
-        target.compilations.getByName("main").cinterops.create("supernotesCore") {
-            definitionFile.set(project.file("src/nativeInterop/cinterop/supernotesCore.def"))
+        target.compilations.getByName("main").cinterops.create("notesimpleCore") {
+            definitionFile.set(project.file("src/nativeInterop/cinterop/notesimpleCore.def"))
             includeDirs(rootProject.file("core/include"))
         }
     }
     android {
-        namespace = "com.jaidensiu.supernotes.sharedLogic"
+        namespace = "com.jaidensiu.notesimple.sharedLogic"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

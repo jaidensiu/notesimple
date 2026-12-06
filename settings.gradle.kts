@@ -1,4 +1,4 @@
-rootProject.name = "supernotes"
+rootProject.name = "notesimple"
 
 pluginManagement {
     repositories {

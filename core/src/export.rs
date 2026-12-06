@@ -519,7 +519,7 @@ fn append_info(path: &Path, title: &str, author: Option<&str>) -> Result<bool> {
     };
     let (Some(size), Some(root)) = (grab("/Size").and_then(|s| s.parse::<u64>().ok()), grab("/Root")) else { return Ok(false) };
     let obj_offset = data.len() as u64 + 1;
-    let mut info = format!("<< /Title {} /Producer (Supernotes) /CreationDate ({}) ", pdf_text_string(title), pdf_date());
+    let mut info = format!("<< /Title {} /Producer (Notesimple) /CreationDate ({}) ", pdf_text_string(title), pdf_date());
     if let Some(a) = author.filter(|a| !a.is_empty()) {
         info += &format!("/Author {} ", pdf_text_string(a));
     }
@@ -815,7 +815,7 @@ fn export_raster_pdf(snap: &Snapshot, indices: &[usize], dest: &Path, opts: &Exp
         }
         let title = opts.title.clone().unwrap_or_else(|| snap.title.clone());
         offsets.push(o.pos);
-        o.put(format!("{info} 0 obj\n<< /Title {} /Producer (Supernotes) /CreationDate ({}) >>\nendobj\n", pdf_text_string(&title), pdf_date()).as_bytes())?;
+        o.put(format!("{info} 0 obj\n<< /Title {} /Producer (Notesimple) /CreationDate ({}) >>\nendobj\n", pdf_text_string(&title), pdf_date()).as_bytes())?;
         let xref = o.pos;
         let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1);
         for o in &offsets {

@@ -11,7 +11,7 @@ kotlin {
     }
 }
 // ---- Rust core + PDFium native libraries -------------------------------------------------
-val rustJniDir = layout.buildDirectory.dir("rustJniLibs")
+val rustJniDir = layout.buildDirectory.dir("notesimpleJniLibs")
 val coreDir = rootProject.file("core")
 val pdfiumDir = rootProject.file("third_party/pdfium")
 
@@ -32,11 +32,14 @@ val buildRustCore = tasks.register<Exec>("buildRustCore") {
     inputs.file(coreDir.resolve("Cargo.lock")).optional()
     outputs.dir(rustJniDir)
     val out = rustJniDir.get().asFile
+    val cargoOut = temporaryDir
     val cargo = File(System.getProperty("user.home"), ".cargo/bin/cargo").takeIf { it.exists() }?.absolutePath ?: "cargo"
-    commandLine(cargo, "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "29", "-o", out.absolutePath, "build", "--release")
+    commandLine(cargo, "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "29", "-o", cargoOut.absolutePath, "build", "--release")
     val pdf = pdfiumDir
     doLast {
         for ((abi, dir) in listOf("arm64-v8a" to "android-arm64", "x86_64" to "android-x64")) {
+            // cargo-ndk also copies libraries left by earlier builds.
+            cargoOut.resolve("$abi/libnotesimple_core.so").copyTo(out.resolve("$abi/libnotesimple_core.so"), overwrite = true)
             pdf.resolve("$dir/lib/libpdfium.so").copyTo(out.resolve("$abi/libpdfium.so"), overwrite = true)
         }
     }
@@ -54,7 +57,7 @@ dependencies {
 }
 
 android {
-    namespace = "com.jaidensiu.supernotes"
+    namespace = "com.jaidensiu.notesimple"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -62,7 +65,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.jaidensiu.supernotes"
+        applicationId = "com.jaidensiu.notesimple"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

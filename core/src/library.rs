@@ -763,17 +763,21 @@ impl Library {
         fs::create_dir_all(dir)?;
         self.flush_all()?;
         let ids: Vec<String> = self.list()?.notebooks.into_iter().filter(|e| e.broken.is_none()).map(|e| e.meta.id).collect();
-        let name = format!("supernotes-backup-{}.snbz", now_ms());
+        let name = format!("notesimple-backup-{}.snbz", now_ms());
         let path = dir.join(&name);
         self.export_archive(&ids, &path, job)?;
-        let mut backups: Vec<PathBuf> = fs::read_dir(dir)?
+        let mut backups: Vec<_> = fs::read_dir(dir)?
             .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("supernotes-backup-") && n.ends_with(".snbz")))
+            .filter_map(|entry| {
+                let name = entry.file_name();
+                let stem = name.to_str()?.strip_suffix(".snbz")?;
+                let timestamp = stem.strip_prefix("notesimple-backup-")?.parse::<i64>().ok()?;
+                Some((timestamp, entry.path()))
+            })
             .collect();
-        backups.sort();
+        backups.sort_unstable_by_key(|(timestamp, backup)| (*timestamp, backup == &path));
         while backups.len() > keep.max(1) {
-            let _ = fs::remove_file(backups.remove(0));
+            let _ = fs::remove_file(backups.remove(0).1);
         }
         Ok(path)
     }
@@ -889,9 +893,9 @@ fn normalize_folder(p: &str) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-const ARCHIVE_README: &str = "Supernotes archive\n\
+const ARCHIVE_README: &str = "Notesimple archive\n\
 \n\
-This zip holds notebooks in the Supernotes open format (see docs/FORMAT.md in the source\n\
+This zip holds notebooks in the Notesimple open format (see docs/FORMAT.md in the source\n\
 repository). Each folder under notebooks/ is one notebook:\n\
   meta.json       title, folder, tags, timestamps\n\
   manifest.json   page list, source PDFs, bookmarks\n\
@@ -903,6 +907,34 @@ Import it in the app, or read it with any zip and JSON tool.\n";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backup_retention_keeps_newest_managed_backups() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("notebooks")).unwrap();
+        let library = Library {
+            root: dir.path().into(),
+            device: "test".into(),
+            index: Index::open(&dir.path().join("index.sqlite")).unwrap(),
+            open: Mutex::new(HashMap::new()),
+        };
+        let backups = dir.path().join("backups");
+        fs::create_dir(&backups).unwrap();
+        let older = backups.join("notesimple-backup-9.snbz");
+        let newer = backups.join("notesimple-backup-10.snbz");
+        let manual = backups.join("manual.snbz");
+        for path in [&older, &newer, &manual] {
+            fs::write(path, []).unwrap();
+        }
+
+        let current = library.backup(&backups, 2, &JobHandle::new(None)).unwrap();
+
+        assert!(current.file_name().unwrap().to_str().unwrap().starts_with("notesimple-backup-"));
+        assert!(current.is_file());
+        assert!(newer.is_file());
+        assert!(manual.is_file());
+        assert!(!older.exists());
+    }
 
     #[test]
     fn folder_names_are_normalized_and_bounded() {
