@@ -23,12 +23,15 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.compose.ui.unit.IntOffset
 import com.jaidensiu.supernotes.di.AppGraph
+import com.jaidensiu.supernotes.library.LibraryViewModel
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 
 @Composable
 fun App(graph: AppGraph) {
     SupernotesTheme {
         CompositionLocalProvider(LocalMetroViewModelFactory provides graph.metroViewModelFactory) {
+            val library: LibraryViewModel = metroViewModel()
             var openId by rememberSaveable { mutableStateOf<String?>(null) }
             val id = openId
             val saved = rememberSaveableStateHolder()
@@ -57,10 +60,16 @@ fun App(graph: AppGraph) {
             ) { shown ->
                 // Library lives for the whole app; each open notebook gets its own store, cleared when it closes.
                 if (shown == null) {
-                    saved.SaveableStateProvider("library") { LibraryScreen(onOpen = { openId = it }) }
+                    saved.SaveableStateProvider("library") {
+                        LibraryScreen(vm = library, onOpen = { if (it !in library.state.value.savingNotebooks) openId = it })
+                    }
                 } else {
                     ScopedViewModels(shown) {
-                        NotebookScreen(notebookId = shown, onBack = { openId = null })
+                        NotebookScreen(
+                            notebookId = shown,
+                            onBack = { if (openId == shown) openId = null },
+                            onSaving = { save -> library.notebookSaving(shown, save) },
+                        )
                     }
                 }
             }

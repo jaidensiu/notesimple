@@ -14,7 +14,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,12 +24,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-enum class LibraryFilter { All, Recent, Favorites, Trash }
+enum class LibraryFilter { All, Favorites, Trash }
 
 data class LibraryUiState(
     val loading: Boolean = true,
@@ -37,6 +41,7 @@ data class LibraryUiState(
     val query: String = "",
     val hits: List<SearchHit> = emptyList(),
     val busy: String? = null,
+    val savingNotebooks: Set<String> = emptySet(),
     val pdfAvailable: Boolean = true,
     /** Fatal startup failure (library could not be opened). */
     val fatal: String? = null,
@@ -47,13 +52,13 @@ data class LibraryUiState(
             val base = when (filter) {
                 LibraryFilter.Trash -> all.filter { it.trashed != null }
                 LibraryFilter.Favorites -> all.filter { it.trashed == null && it.favorite }
-                LibraryFilter.Recent -> all.filter { it.trashed == null && it.opened != null }.sortedByDescending { it.opened }.take(20)
                 LibraryFilter.All -> all.filter { it.trashed == null && (folder == null || it.folder == folder) }
             }
             val q = query.trim()
-            if (q.isEmpty()) return if (filter == LibraryFilter.Recent) base else base.sortedByDescending { it.modified }
+            if (q.isEmpty()) return base.sortedByDescending { it.modified }
             val hitIds = hits.mapTo(HashSet()) { it.notebook }
             return base.filter { it.title.contains(q, ignoreCase = true) || it.id in hitIds }
+                .sortedByDescending { it.modified }
         }
 }
 
@@ -78,20 +83,37 @@ class LibraryViewModel(
     private val _events = MutableStateFlow<List<LibraryEvent>>(emptyList())
     val events: StateFlow<List<LibraryEvent>> = _events.asStateFlow()
     private var searchJob: Job? = null
+    private val listingMutex = Mutex()
 
-    init { refresh() }
+    init { viewModelScope.launch { refreshListing() } }
 
     fun consume(e: LibraryEvent) = _events.update { it - e }
     private fun emit(e: LibraryEvent) = _events.update { it + e }
 
-    fun refresh() {
+    private suspend fun refreshListing() = listingMutex.withLock {
+        try {
+            val info = startup.ready()
+            val listing = core.call<Listing>("library.list")
+            _state.update { it.copy(loading = false, listing = listing, pdfAvailable = info.pdf, fatal = null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (_state.value.loading) {
+                _state.update { it.copy(loading = false, fatal = e.message ?: e.toString()) }
+            } else {
+                emit(LibraryEvent.Message("Couldn't refresh the library: ${e.message}"))
+            }
+        }
+    }
+
+    fun notebookSaving(id: String, save: Deferred<String?>) {
+        _state.update { it.copy(savingNotebooks = it.savingNotebooks + id) }
         viewModelScope.launch {
             try {
-                val info = startup.ready()
-                val listing = core.call<Listing>("library.list")
-                _state.update { it.copy(loading = false, listing = listing, pdfAvailable = info.pdf, fatal = null) }
-            } catch (e: Throwable) {
-                _state.update { it.copy(loading = false, fatal = e.message ?: e.toString()) }
+                save.await()?.let { emit(LibraryEvent.Message(it)) }
+                refreshListing()
+            } finally {
+                _state.update { it.copy(savingNotebooks = it.savingNotebooks - id) }
             }
         }
     }
@@ -115,11 +137,13 @@ class LibraryViewModel(
             if (label != null) _state.update { it.copy(busy = label) }
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 emit(LibraryEvent.Message("$failure: ${(e as? CoreException)?.message ?: e.message}"))
             } finally {
                 if (label != null) _state.update { it.copy(busy = null) }
-                runCatching { core.call<Listing>("library.list") }.onSuccess { l -> _state.update { it.copy(listing = l) } }
+                refreshListing()
             }
         }
     }

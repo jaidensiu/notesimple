@@ -80,6 +80,7 @@ import com.jaidensiu.supernotes.core.Tool
 import com.jaidensiu.supernotes.notebook.NotebookUi
 import com.jaidensiu.supernotes.notebook.NotebookViewModel
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -97,8 +98,10 @@ private val OptionsRowHeight = 44.dp
 private val ToolsPad = 10.dp
 
 @Composable
-fun NotebookScreen(notebookId: String, onBack: () -> Unit) {
-    val vm = assistedMetroViewModel<NotebookViewModel, NotebookViewModel.Factory>(key = notebookId) { create(notebookId) }
+fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<String?>) -> Unit) {
+    val vm = assistedMetroViewModel<NotebookViewModel, NotebookViewModel.Factory>(key = notebookId) {
+        create(notebookId, onSaving)
+    }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
     val exported by vm.exported.collectAsStateWithLifecycle()

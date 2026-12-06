@@ -1,5 +1,6 @@
 package com.jaidensiu.supernotes.ui
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.jaidensiu.supernotes.canvas.CanvasEngine
@@ -7,6 +8,9 @@ import com.jaidensiu.supernotes.canvas.CanvasEngine
 /** The native ink surface (Android View / UIKit UIView) hosting [engine]. */
 @Composable
 expect fun CanvasView(engine: CanvasEngine, modifier: Modifier = Modifier)
+
+internal expect val LibraryBottomGestureInsets: WindowInsets
+    @Composable get
 
 /** A picked file, already copied to a readable local path. */
 data class PickedFile(val path: String, val name: String)

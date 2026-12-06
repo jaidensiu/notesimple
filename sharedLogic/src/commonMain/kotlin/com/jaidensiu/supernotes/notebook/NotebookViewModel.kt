@@ -17,7 +17,9 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,7 @@ data class NotebookUi(
 @AssistedInject
 class NotebookViewModel(
     @Assisted val notebookId: String,
+    @Assisted private val onSaving: (Deferred<String?>) -> Unit,
     private val core: Core,
     private val startup: CoreStartup,
     private val platform: AppPlatform,
@@ -148,17 +151,25 @@ class NotebookViewModel(
         val page = e?.currentPage?.value ?: 0
         val zoom = e?.relativeZoom ?: 1f
         // the ViewModel scope is already cancelled; closing must still happen so the journal is compacted
-        app.scope.launch {
-            runCatching { s.setPosition(page, zoom) }
-            runCatching { s.close() }
+        val save = app.scope.async {
+            val position = runCatching { s.setPosition(page, zoom) }
+            // A thumbnail can still hold the notebook open when this session closes.
+            val flush = runCatching { s.flush() }
+            val close = runCatching { s.close() }
+            when {
+                flush.isFailure || close.isFailure -> "Couldn't finish saving the notebook."
+                position.isFailure -> "Couldn't save the notebook's reading position."
+                else -> null
+            }
         }
+        onSaving(save)
     }
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     fun interface Factory : ManualViewModelAssistedFactory {
-        fun create(notebookId: String): NotebookViewModel
+        fun create(notebookId: String, onSaving: (Deferred<String?>) -> Unit): NotebookViewModel
     }
 
     companion object {

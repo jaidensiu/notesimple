@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,6 +26,9 @@ import java.io.File
 actual fun CanvasView(engine: CanvasEngine, modifier: Modifier) {
     AndroidView(factory = { inkCanvas(it, engine) }, modifier = modifier, update = { })
 }
+
+internal actual val LibraryBottomGestureInsets: WindowInsets
+    @Composable get() = WindowInsets()
 
 @Composable
 actual fun rememberPdfPicker(onPicked: (List<PickedFile>) -> Unit, onError: (String) -> Unit): () -> Unit {

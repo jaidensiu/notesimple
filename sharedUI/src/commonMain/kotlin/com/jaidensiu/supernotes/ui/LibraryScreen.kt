@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -55,7 +58,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -71,11 +73,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import com.jaidensiu.supernotes.core.NotebookEntry
 import com.jaidensiu.supernotes.core.Template
@@ -83,13 +89,11 @@ import com.jaidensiu.supernotes.library.LibraryEvent
 import com.jaidensiu.supernotes.library.LibraryFilter
 import com.jaidensiu.supernotes.library.LibraryUiState
 import com.jaidensiu.supernotes.library.LibraryViewModel
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 @Composable
-fun LibraryScreen(onOpen: (String) -> Unit) {
-    val vm: LibraryViewModel = metroViewModel()
+fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -114,60 +118,76 @@ fun LibraryScreen(onOpen: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(Unit) { vm.refresh() }
-
+    val gestureBottom = LibraryBottomGestureInsets.asPaddingValues().calculateBottomPadding()
     val safe = ChromeInsets.asPaddingValues()
     val dir = LocalLayoutDirection.current
     val inTrash = state.filter == LibraryFilter.Trash
+    val notebooks = state.visible
+    val isEmpty = !state.loading && notebooks.isEmpty()
+    val gridPadding = PaddingValues(
+        start = safe.calculateStartPadding(dir) + 20.dp,
+        end = safe.calculateEndPadding(dir) + 20.dp,
+        top = safe.calculateTopPadding() + 12.dp,
+        bottom = safe.calculateBottomPadding() + 32.dp,
+    )
+    val rowSpacing = 26.dp
 
-    Box(Modifier.fillMaxSize().background(c.bg)) {
-        // edge to edge: the grid scrolls under the status bar and home indicator; padding keeps content clear
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
+        val contentHeight = maxHeight - gridPadding.calculateTopPadding() - gridPadding.calculateBottomPadding()
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = safe.calculateStartPadding(dir) + 20.dp,
-                end = safe.calculateEndPadding(dir) + 20.dp,
-                top = safe.calculateTopPadding() + 12.dp,
-                bottom = safe.calculateBottomPadding() + 32.dp,
-            ),
+            contentPadding = gridPadding,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                Header(
-                    state = state,
-                    onQuery = vm::setQuery,
-                    onFilter = vm::setFilter,
-                    onNew = { showNew = true },
-                    onImport = pickPdf,
-                    onEmptyTrash = { confirmEmptyTrash = true },
-                )
+                Column(Modifier.heightIn(min = if (isEmpty) contentHeight.coerceAtLeast(0.dp) else 0.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
+                        Header(
+                            state = state,
+                            onQuery = vm::setQuery,
+                            onFilter = vm::setFilter,
+                            onNew = { showNew = true },
+                            onImport = pickPdf,
+                            onEmptyTrash = { confirmEmptyTrash = true },
+                        )
+                        if (!state.pdfAvailable) Banner("The PDF engine didn't load. Notebooks work, but PDFs can't be opened or imported.")
+                        state.fatal?.let { Banner("The library couldn't be opened: $it") }
+                    }
+                    if (isEmpty) {
+                        Spacer(Modifier.weight(1f))
+                        EmptyState(state.filter, state.query, onNew = { showNew = true })
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
-            if (!state.pdfAvailable) {
-                item(span = { GridItemSpan(maxLineSpan) }) { Banner("The PDF engine didn't load. Notebooks work, but PDFs can't be opened or imported.") }
-            }
-            state.fatal?.let { f -> item(span = { GridItemSpan(maxLineSpan) }) { Banner("The library couldn't be opened: $f") } }
-            when {
-                state.loading -> item(span = { GridItemSpan(maxLineSpan) }) {
+            if (state.loading) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(28.dp), color = c.textSecondary, strokeWidth = 2.5.dp)
                     }
                 }
-                state.visible.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(state.filter, state.query, onNew = { showNew = true })
-                }
-                else -> items(state.visible, key = { it.id }) { nb ->
+            } else {
+                items(notebooks, key = { it.id }) { nb ->
                     NotebookCard(
                         modifier = Modifier.animateItem(), // cards fade and glide when filtered, added or trashed
                         nb = nb,
                         vm = vm,
                         inTrash = inTrash,
+                        saving = nb.id in state.savingNotebooks,
                         onOpen = { if (nb.broken == null && nb.trashed == null) onOpen(nb.id) },
                         onRename = { renaming = nb },
                     )
                 }
             }
+        }
+        if (gestureBottom > 0.dp) {
+            // Let cards draw behind the Home indicator while reserving touches that start there.
+            Spacer(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(gestureBottom)
+                    .pointerInput(Unit) { awaitCancellation() },
+            )
         }
         SnSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(ChromeInsets).padding(bottom = 16.dp))
 
@@ -238,7 +258,6 @@ private fun Header(
             Text(
                 when (state.filter) {
                     LibraryFilter.All -> "Library"
-                    LibraryFilter.Recent -> "Recent"
                     LibraryFilter.Favorites -> "Favorites"
                     LibraryFilter.Trash -> "Trash"
                 },
@@ -256,7 +275,7 @@ private fun Header(
         LaunchedEffect(query) { snapshotFlow { query.text.toString() }.collect { onQuery(it) } }
         SearchField(query, placeholder = "Search notebooks", modifier = Modifier.fillMaxWidth())
         Segmented(
-            options = listOf("All", "Recent", "Favorites", "Trash"),
+            options = listOf("All", "Favorites", "Trash"),
             selected = state.filter.ordinal,
             modifier = Modifier.fillMaxWidth(),
         ) { onFilter(LibraryFilter.entries[it]) }
@@ -287,10 +306,9 @@ private fun EmptyState(filter: LibraryFilter, query: String, onNew: () -> Unit) 
         query.isNotBlank() -> "No results" to "Nothing matches “$query”."
         filter == LibraryFilter.Trash -> "Trash is empty" to "Notebooks you delete stay here for 30 days."
         filter == LibraryFilter.Favorites -> "No favorites yet" to "Star a notebook from its ⋯ menu to keep it here."
-        filter == LibraryFilter.Recent -> "Nothing opened yet" to "Notebooks you open show up here."
         else -> "Start writing" to "Create a notebook, or import a PDF to annotate."
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(72.dp).clip(CircleShape).background(c.fill), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Description, null, Modifier.size(32.dp), tint = c.textSecondary)
         }
@@ -307,16 +325,36 @@ private fun EmptyState(filter: LibraryFilter, query: String, onNew: () -> Unit) 
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable
-private fun NotebookCard(nb: NotebookEntry, vm: LibraryViewModel, inTrash: Boolean, onOpen: () -> Unit, onRename: () -> Unit, modifier: Modifier = Modifier) {
+private fun NotebookCard(
+    nb: NotebookEntry,
+    vm: LibraryViewModel,
+    inTrash: Boolean,
+    saving: Boolean,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = Sn.colors
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val coverKey = "${nb.id}-${nb.revision}-${nb.modified}"
-    val thumb by produceState(Covers[coverKey], coverKey) {
-        if (value != null || nb.broken != null) return@produceState
-        val png = runCatching { vm.thumbnail(nb, 360) }.getOrNull() ?: return@produceState
-        // decoding on the main thread stalled scrolling and the return to the library
-        value = withContext(Dispatchers.Default) { runCatching { png.decodeToImageBitmap() }.getOrNull() }?.also { Covers.put(coverKey, it) }
+    val coverKey = "${nb.revision}-${nb.modified}"
+    var cover by remember(nb.id, coverKey) { mutableStateOf(Covers[nb.id]) }
+    var previewFailed by remember(nb.id, coverKey) { mutableStateOf(false) }
+    val loadingPreview = nb.broken == null && !previewFailed && cover?.key != coverKey
+    LaunchedEffect(nb.id, coverKey, saving, nb.broken) {
+        if (saving || !loadingPreview) return@LaunchedEffect
+        val image = try {
+            vm.thumbnail(nb, 360)?.let { png -> withContext(Dispatchers.Default) { png.decodeToImageBitmap() } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (image == null) {
+            previewFailed = true
+        } else {
+            cover = CachedCover(coverKey, image).also { Covers.put(nb.id, it) }
+        }
     }
     val shape = RoundedCornerShape(12.dp)
     Column(modifier) {
@@ -327,17 +365,40 @@ private fun NotebookCard(nb: NotebookEntry, vm: LibraryViewModel, inTrash: Boole
                 .shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.14f))
                 .clip(shape)
                 .background(Color.White) // paper stays white in dark mode
-                .border(0.5.dp, c.hairline, shape)
-                .pressable(label = "Open ${nb.title}", pressScale = 0.97f, onLongClick = { menu = true }, onClick = onOpen),
-            contentAlignment = Alignment.Center,
+                .border(0.5.dp, c.hairline, shape),
         ) {
-            val t = thumb
-            // starts at its first target: cached covers show at once, ones that load later fade in
-            val coverAlpha by animateFloatAsState(if (t != null) 1f else 0f, tween(220))
-            when {
-                nb.broken != null -> Text("Can't be opened", color = c.danger, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
-                t != null -> Image(t, null, Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }, contentScale = ContentScale.Fit)
-                else -> CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFFB9B5AD), strokeWidth = 2.dp)
+            val t = cover?.image
+            Box(
+                Modifier.fillMaxSize().pressable(
+                    enabled = !saving,
+                    label = "Open ${nb.title}",
+                    pressScale = 0.97f,
+                    onLongClick = { menu = true },
+                    onClick = onOpen,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Cached covers show at once. The first loaded cover fades in.
+                val coverAlpha by animateFloatAsState(if (t != null) 1f else 0f, tween(220))
+                when {
+                    nb.broken != null -> Text("Can't be opened", color = c.danger, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
+                    t != null -> Image(t, null, Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha }, contentScale = ContentScale.Fit)
+                }
+            }
+            if (saving || loadingPreview) {
+                LinearProgressIndicator(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .semantics { contentDescription = "Updating notebook preview" },
+                    color = c.accent,
+                    trackColor = c.fill,
+                )
+            } else if (previewFailed && nb.broken == null) {
+                Text(
+                    if (t == null) "Preview unavailable" else "Couldn't update preview",
+                    Modifier.align(Alignment.BottomCenter).background(c.surface).padding(6.dp),
+                    color = c.textSecondary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
             if (nb.favorite) {
                 Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp).clip(CircleShape).background(Color(0xE6FFFFFF)), contentAlignment = Alignment.Center) {
@@ -355,7 +416,7 @@ private fun NotebookCard(nb: NotebookEntry, vm: LibraryViewModel, inTrash: Boole
                 )
             }
             Box {
-                IconBtn(Icons.Rounded.MoreHoriz, "Options for ${nb.title}", size = 32.dp, tint = c.textSecondary) { menu = true }
+                IconBtn(Icons.Rounded.MoreHoriz, "Options for ${nb.title}", size = 32.dp, enabled = !saving, tint = c.textSecondary) { menu = true }
                 SnMenu(expanded = menu, onDismiss = { menu = false }) {
                     if (inTrash) {
                         SnMenuItem("Restore", Icons.Rounded.Restore) { menu = false; vm.restore(listOf(nb.id)) }
@@ -389,13 +450,15 @@ private fun NotebookCard(nb: NotebookEntry, vm: LibraryViewModel, inTrash: Boole
 
 /** Decoded covers outlive the screen, so coming back to the library doesn't flash spinners. Main thread only. */
 private object Covers {
-    private val map = LinkedHashMap<String, ImageBitmap>()
-    operator fun get(key: String): ImageBitmap? = map[key]
-    fun put(key: String, image: ImageBitmap) {
-        map[key] = image
+    private val map = LinkedHashMap<String, CachedCover>()
+    operator fun get(id: String): CachedCover? = map[id]
+    fun put(id: String, cover: CachedCover) {
+        map[id] = cover
         if (map.size > 150) map.remove(map.keys.first())
     }
 }
+
+private data class CachedCover(val key: String, val image: ImageBitmap)
 
 private data class PaperSize(val label: String, val w: Float, val h: Float)
 private val paperSizes = listOf(PaperSize("A4", 595f, 842f), PaperSize("Letter", 612f, 792f), PaperSize("A5", 420f, 595f))

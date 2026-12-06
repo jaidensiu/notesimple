@@ -1,5 +1,9 @@
 package com.jaidensiu.supernotes.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -7,7 +11,6 @@ import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.jaidensiu.supernotes.canvas.CanvasEngine
-import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSURL
 import platform.UIKit.UIActivityViewController
@@ -21,7 +24,6 @@ import platform.UIKit.popoverPresentationController
 import platform.UniformTypeIdentifiers.UTTypePDF
 import platform.darwin.NSObject
 
-@OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun CanvasView(engine: CanvasEngine, modifier: Modifier) {
     UIKitView(
@@ -33,11 +35,14 @@ actual fun CanvasView(engine: CanvasEngine, modifier: Modifier) {
     )
 }
 
+internal actual val LibraryBottomGestureInsets: WindowInsets
+    @Composable get() = WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom)
+
 internal fun topViewController(): UIViewController? {
     val window = UIApplication.sharedApplication.connectedScenes
         .mapNotNull { (it as? UIWindowScene)?.windows }
         .flatten()
-        .mapNotNull { it as? UIWindow }
+        .filterIsInstance<UIWindow>()
         .firstOrNull { it.isKeyWindow() }
     var vc = window?.rootViewController
     while (vc?.presentedViewController != null) vc = vc.presentedViewController
@@ -71,7 +76,6 @@ actual fun rememberPdfPicker(onPicked: (List<PickedFile>) -> Unit, onError: (Str
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun rememberFileSharer(): (path: String, mime: String) -> Unit = remember {
     { path, _ ->
