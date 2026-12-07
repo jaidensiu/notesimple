@@ -7,6 +7,7 @@ import com.jaidensiu.notesimple.core.ExportResult
 import com.jaidensiu.notesimple.core.LassoResult
 import com.jaidensiu.notesimple.core.NotebookState
 import com.jaidensiu.notesimple.core.PageInfo
+import com.jaidensiu.notesimple.core.PasteResult
 import com.jaidensiu.notesimple.core.WithChanges
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -120,6 +121,31 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         put("page", page)
         putJsonArray("ids") { ids.forEach { add(it) } }
     }
+
+    /** Copies objects to the app-wide clipboard; returns how many were copied. */
+    suspend fun copy(page: String, ids: List<String>): Int = mutex.withLock {
+        core.call("nb.copy") {
+            put("id", id)
+            put("page", page)
+            putJsonArray("ids") { ids.forEach { add(it) } }
+        }
+    }
+
+    /** Pastes the clipboard centered on ([x], [y]) in base page points. */
+    suspend fun paste(page: String, x: Float, y: Float): LassoResult = mutex.withLock {
+        val r = core.call<PasteResult>("nb.paste") {
+            put("id", id)
+            put("page", page)
+            putJsonArray("at") {
+                add(x)
+                add(y)
+            }
+        }
+        apply(r.changes)
+        LassoResult(r.ids, r.bounds)
+    }
+
+    suspend fun hasClipboard(): Boolean = core.call("clipboard.has") {}
 
     suspend fun recolor(page: String, ids: List<String>, color: Long) = edit("nb.recolor") {
         put("page", page)

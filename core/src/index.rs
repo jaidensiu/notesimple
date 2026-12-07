@@ -61,6 +61,10 @@ impl Index {
              CREATE TABLE IF NOT EXISTS sources(hash TEXT, notebook TEXT, PRIMARY KEY(hash, notebook));
              CREATE TABLE IF NOT EXISTS indexed(notebook TEXT PRIMARY KEY, revision INTEGER);",
         )?;
+        // v1: PDF text is no longer searchable; drop rows older builds indexed
+        if conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 1 {
+            conn.execute_batch("DELETE FROM docs WHERE kind = 'pdf'; PRAGMA user_version = 1;")?;
+        }
         Ok(Index { conn: Mutex::new(conn) })
     }
 
@@ -165,11 +169,24 @@ mod tests {
     fn prefix_search_and_escaping() {
         let d = tempfile::tempdir().unwrap();
         let idx = Index::open(&d.path().join("i.db")).unwrap();
-        idx.replace_notebook("n1", 1, &[("".into(), "title".into(), "Linear Algebra Lecture".into()), ("p1".into(), "pdf".into(), "eigenvalues and eigenvectors".into())], &["h1".into()]).unwrap();
+        idx.replace_notebook("n1", 1, &[("".into(), "title".into(), "Linear Algebra Lecture".into()), ("p1".into(), "text".into(), "eigenvalues and eigenvectors".into())], &["h1".into()]).unwrap();
         assert_eq!(idx.search("eigen", 10).unwrap().len(), 1);
         assert_eq!(idx.search("lin alg", 10).unwrap().len(), 0, "only the last term is a prefix");
         assert_eq!(idx.search("linear alg", 10).unwrap().len(), 1);
         assert!(idx.search("\"\" ) OR (", 10).is_ok(), "user input must not break the query");
         assert_eq!(idx.notebooks_with_source("h1").unwrap(), vec!["n1"]);
+    }
+
+    #[test]
+    fn reopening_an_old_index_drops_pdf_text() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("i.db");
+        let idx = Index::open(&path).unwrap();
+        idx.replace_notebook("n1", 1, &[("".into(), "title".into(), "Lecture".into()), ("p1".into(), "pdf".into(), "eigenvalues".into())], &[]).unwrap();
+        idx.conn().execute_batch("PRAGMA user_version = 0;").unwrap(); // as written by an older build
+        drop(idx);
+        let idx = Index::open(&path).unwrap();
+        assert!(idx.search("eigen", 10).unwrap().is_empty());
+        assert_eq!(idx.search("lecture", 10).unwrap().len(), 1, "other rows stay");
     }
 }

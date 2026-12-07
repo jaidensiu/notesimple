@@ -691,6 +691,48 @@ class CanvasEngine(
         }
     }
 
+    private val _canPaste = MutableStateFlow(false)
+
+    /** Whether the clipboard holds something; it lives in the core, so it survives switching notebooks. */
+    val canPaste: StateFlow<Boolean> = _canPaste.asStateFlow()
+
+    fun copySelection() {
+        val sel = _selection.value ?: return
+        scope.launch {
+            try {
+                if (session.copy(sel.page, sel.ids) > 0) _canPaste.value = true
+            } catch (e: Throwable) {
+                onError("Couldn't copy", e)
+            }
+        }
+    }
+
+    /** Pastes centered in the view, on the page there, and selects the pasted objects so they can be moved. */
+    fun paste() {
+        if (viewW <= 0f) return
+        val s = slotAt(viewW / 2, viewH / 2) ?: slots.getOrNull(_currentPage.value) ?: return
+        val at = floatArrayOf(
+            toPageX(s, viewW / 2).coerceIn(0f, s.info.width),
+            toPageY(s, viewH / 2).coerceIn(0f, s.info.height),
+        )
+        toBase(s.info, at, stride = 2)
+        clearSelection()
+        scope.launch {
+            try {
+                val r = session.paste(s.info.id, at[0], at[1])
+                if (r.ids.isEmpty() || r.bounds.isEmpty) return@launch
+                val slot = slotById(s.info.id) ?: return@launch
+                val b = baseRectToDisplay(slot.info, r.bounds.l, r.bounds.t, r.bounds.r, r.bounds.b)
+                selBounds = b
+                selLoop = floatArrayOf(b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3])
+                _selection.value = selectionInView(s.info.id, b)?.copy(ids = r.ids)
+            } catch (e: Throwable) {
+                onError("Couldn't paste", e)
+            }
+            host?.requestRender()
+        }
+    }
+
     /** The dragged selection in page display points, drawn until the page's tiles catch up after the drop. */
     private class Floating(val page: String, val b: FloatArray, val image: PlatformImage) {
         var until = Long.MAX_VALUE
@@ -1165,6 +1207,15 @@ class CanvasEngine(
     // Last in the class on purpose: properties initialize in declaration order and layout() needs them all.
     init {
         layout(session.pages)
+        scope.launch {
+            try {
+                _canPaste.value = session.hasClipboard()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                onError("Couldn't check the clipboard", e)
+            }
+        }
         scope.launch {
             session.state.collect { st ->
                 try {

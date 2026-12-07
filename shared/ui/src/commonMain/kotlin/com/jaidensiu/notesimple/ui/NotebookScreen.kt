@@ -42,6 +42,8 @@ import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
 import androidx.compose.material.icons.rounded.BorderColor
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.FitScreen
@@ -203,6 +205,8 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
             Tools(
                 t = ui.tools,
                 onChange = vm::setTools,
+                canPaste = e?.canPaste?.collectAsState()?.value == true,
+                onPaste = { e?.paste() },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(ChromeInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -430,7 +434,13 @@ private fun ZoomBadge(engine: CanvasEngine) {
 
 /** Tool row, with the active tool's options in a smaller pill above it (fits phones without sideways scrolling). */
 @Composable
-private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifier = Modifier) {
+private fun Tools(
+    t: ToolState,
+    onChange: (ToolState) -> Unit,
+    canPaste: Boolean,
+    onPaste: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         // fixed width: sized to its widest child, hiding a wide options pill would re-center (shift) the tool row
         modifier = modifier
@@ -473,7 +483,7 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) { ToolOptions(kind, t, onChange) }
+                ) { ToolOptions(kind, t, onChange, canPaste, onPaste) }
             }
         }
         Row(
@@ -508,7 +518,13 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
 }
 
 @Composable
-private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> Unit) {
+private fun ToolOptions(
+    kind: ToolKind,
+    t: ToolState,
+    onChange: (ToolState) -> Unit,
+    canPaste: Boolean,
+    onPaste: () -> Unit,
+) {
     when (kind) {
         ToolKind.Pen -> {
             penColors.forEach { col ->
@@ -552,6 +568,8 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
             IconBtn(LassoBoxIcon, "Outline with a box", selected = t.lassoBox, size = 36.dp) {
                 onChange(t.copy(lassoBox = true))
             }
+            VDivider()
+            IconBtn(Icons.Rounded.ContentPaste, "Paste", enabled = canPaste, size = 36.dp, onClick = onPaste)
         }
     }
 }
@@ -634,6 +652,7 @@ private fun SelectionActions(engine: CanvasEngine, topInset: Float, bottomInset:
                 .padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconBtn(Icons.Rounded.ContentCopy, "Copy selection") { engine.copySelection() }
             IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = NotesimpleTheme.colors.danger) {
                 engine.deleteSelection()
             }

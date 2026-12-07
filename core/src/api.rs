@@ -378,8 +378,10 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
         "nb.copy" => with_nb(a, |nb| Ok(json!(edit::copy(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?)?))),
         "nb.paste" => with_nb(a, |nb| {
             let at: Option<[f32; 2]> = opt(a, "at")?;
-            let (ch, ids) = edit::paste(nb, &arg::<String>(a, "page")?, at.map(|p| (p[0], p[1])))?;
-            Ok(json!({ "changes": changes(nb, ch), "ids": ids }))
+            let page: String = arg(a, "page")?;
+            let (ch, ids) = edit::paste(nb, &page, at.map(|p| (p[0], p[1])))?;
+            let b = edit::bounds_of(nb, &page, &ids)?;
+            Ok(json!({ "changes": changes(nb, ch), "ids": ids, "bounds": b }))
         }),
         "clipboard.has" => Ok(json!(edit::has_clip())),
         "nb.text_span" => with_nb(a, |nb| {

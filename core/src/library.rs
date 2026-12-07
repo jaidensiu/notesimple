@@ -587,7 +587,7 @@ impl Library {
         rows
     }
 
-    /// Rebuild index rows for a notebook (titles, typed text, notes, PDF text layer).
+    /// Rebuild index rows for a notebook (titles, tags, folder, typed text, notes). PDF text is not indexed.
     pub fn index_notebook(&self, id: &str) -> Result<()> {
         let dir = self.nb_dir(id)?;
         let meta: NotebookMeta = match self.get_open(id) {
@@ -599,22 +599,13 @@ impl Library {
         }
         let manifest: crate::model::Manifest = read_json(&dir.join("manifest.json"))?;
         let mut rows = self.meta_rows(&meta);
-        const MAX_PDF_PAGES: usize = 2000;
-        for (i, p) in manifest.pages.iter().enumerate() {
+        for p in &manifest.pages {
             if let Ok(content) = read_json::<PageContent>(&notebook::page_path(&dir, &p.id)) {
                 for o in &content.objects {
                     match o {
                         Object::Text(t) => rows.push((p.id.clone(), "text".into(), t.text.clone())),
                         Object::Note(n) => rows.push((p.id.clone(), "note".into(), n.text.clone())),
                         _ => {}
-                    }
-                }
-            }
-            if let PageKind::Pdf { source, index, .. } = &p.kind {
-                if i < MAX_PDF_PAGES && crate::pdf::is_ready() {
-                    let path = notebook::source_path(&dir, source).to_string_lossy().to_string();
-                    if let Ok(text) = crate::pdf::page_text(&path, *index as i32) {
-                        rows.push((p.id.clone(), "pdf".into(), text));
                     }
                 }
             }

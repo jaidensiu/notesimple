@@ -96,6 +96,9 @@ data class Bounds(val l: Float, val t: Float, val r: Float, val b: Float) {
 data class LassoResult(val ids: List<String>, val bounds: Bounds)
 
 @Serializable
+data class PasteResult(val changes: Changes, val ids: List<String>, val bounds: Bounds)
+
+@Serializable
 data class ExportResult(
     val path: String,
     val size: Long = 0,

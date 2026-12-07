@@ -482,6 +482,20 @@ mod tests {
     }
 
     #[test]
+    fn copy_then_paste_centers_new_objects_and_undoes() {
+        let (_d, mut nb) = nb();
+        assert_eq!(copy(&mut nb, "p", &["a".into()]).unwrap(), 1);
+        let (_, ids) = paste(&mut nb, "p", Some((250.0, 400.0))).unwrap();
+        assert_eq!(ids.len(), 1);
+        assert_ne!(ids[0], "a", "a paste gets new ids");
+        let b = bounds_of(&mut nb, "p", &ids).unwrap();
+        assert!(((b.l + b.r) / 2.0 - 250.0).abs() < 1e-3 && ((b.t + b.b) / 2.0 - 400.0).abs() < 1e-3, "centered on the paste point");
+        assert_eq!(nb.content("p").unwrap().objects.len(), 3);
+        nb.undo().unwrap();
+        assert_eq!(nb.content("p").unwrap().objects.len(), 2);
+    }
+
+    #[test]
     fn transform_moves_and_scales() {
         let (_d, mut nb) = nb();
         transform(&mut nb, "p", &["a".into()], &Affine::scale(2.0, 2.0)).unwrap();
