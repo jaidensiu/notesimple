@@ -128,7 +128,7 @@ flowchart TD
 | `:shared:common` | View models, app dependency graph, notebook session, canvas engine, tile cache |
 | `:shared:core`   | Typed Kotlin API, Rust data models, Android JNI and iOS C interop bindings     |
 | `core/`          | Rust document model, storage, ink geometry, rendering, and PDF export          |
-| `scripts`        | `fetch-pdfium.sh`, which downloads and verifies PDFium                         |
+| `scripts`        | PDFium download and checksum script, ktlint pre-commit hook and its installer  |
 
 ## Development Setup
 
@@ -184,7 +184,7 @@ cargo build --release --manifest-path core/Cargo.toml
 cargo test --manifest-path core/Cargo.toml
 
 # Clear generated artifacts in core/target
-cargo clean --manifest-path core/Cargo.toml --target-dir core/target
+cargo clean --manifest-path core/Cargo.toml
 ```
 
 The PDF end-to-end test requires `NOTESIMPLE_PDFIUM` to point to a host PDFium library. On Apple Silicon Macs, run:
