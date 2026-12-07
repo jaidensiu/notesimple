@@ -339,7 +339,12 @@ class CanvasEngine(
         }
         val loop = selLoop
         val sel = _selection.value
-        if (loop != null && sel != null) {
+        if (sel != null && tools.lassoBox) {
+            // the selection rect already follows a drag
+            f.selection = floatArrayOf(
+                sel.left, sel.top, sel.right, sel.top, sel.right, sel.bottom, sel.left, sel.bottom, sel.left, sel.top,
+            )
+        } else if (loop != null && sel != null) {
             slotById(sel.page)?.let { s ->
                 val dx = drag?.dx ?: 0f
                 val dy = drag?.dy ?: 0f

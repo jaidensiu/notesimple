@@ -2,7 +2,9 @@ package com.jaidensiu.notesimple.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,7 +48,6 @@ import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -79,6 +80,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 private val penColors = listOf(0xFF1F2937, 0xFF2563EB, 0xFFDC2626, 0xFF16A34A, 0xFF9333EA, 0xFFEA580C)
 private val highlighterColors = listOf(0xFFFFE066, 0xFF9AE6B4, 0xFF90CDF4, 0xFFFBB6CE, 0xFFFBD38D)
@@ -361,7 +363,7 @@ private fun ZoomBadge(engine: CanvasEngine) {
         }
         // shown while zooming, gone shortly after (restarts on every change, so it stays up mid-pinch)
         visible = true
-        delay(1200)
+        delay(1200.milliseconds)
         visible = false
     }
     val c = Sn.colors
@@ -385,25 +387,43 @@ private fun ZoomBadge(engine: CanvasEngine) {
 @Composable
 private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier.widthIn(max = 640.dp),
+        // fixed width: sized to its widest child, hiding a wide options pill would re-center (shift) the tool row
+        modifier.widthIn(max = 640.dp).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // the options pill cross-fades its contents and springs to the new width when the tool changes
-        AnimatedContent(
-            targetState = t.kind,
-            transitionSpec = {
-                (fadeIn(tween(180, delayMillis = 60)) + slideInVertically(Motion.standard()) { it / 3 }) togetherWith
-                    fadeOut(tween(90)) using SizeTransform(clip = false) { _, _ -> Motion.standard() }
-            },
-            modifier = Modifier.height(OptionsRowHeight).floating(),
-            label = "toolOptions",
-        ) { kind ->
-            Row(
-                Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) { ToolOptions(kind, t, onChange) }
+        var optionsOpen by remember { mutableStateOf(true) }
+        // tapping the active tool again hides or shows its options; other tools keep them as they are
+        val pick = { kind: ToolKind ->
+            if (kind == t.kind) optionsOpen = !optionsOpen else onChange(t.copy(kind = kind))
+        }
+        AnimatedVisibility(
+            visible = optionsOpen,
+            enter = slideInVertically(Motion.standard()) { it / 3 },
+            exit = slideOutVertically(tween(120)) { it / 3 },
+        ) {
+            // the fade goes through floating() so the shadow fades with the pill instead of being clipped
+            val alpha by transition.animateFloat(
+                transitionSpec = { if (targetState == EnterExitState.Visible) tween(180) else tween(120) },
+                label = "toolOptionsAlpha",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+            // the options pill cross-fades its contents and springs to the new width when the tool changes
+            AnimatedContent(
+                targetState = t.kind,
+                transitionSpec = {
+                    val enter = fadeIn(tween(180, delayMillis = 60)) + slideInVertically(Motion.standard()) { it / 3 }
+                    val size = SizeTransform(clip = false) { _, _ -> Motion.standard() }
+                    enter togetherWith fadeOut(tween(90)) using size
+                },
+                modifier = Modifier.height(OptionsRowHeight).floating(alpha = alpha),
+                label = "toolOptions",
+            ) { kind ->
+                Row(
+                    Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) { ToolOptions(kind, t, onChange) }
+            }
         }
         Row(
             Modifier.height(ToolRowHeight).floating().padding(4.dp),
@@ -411,20 +431,20 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             IconBtn(Icons.Rounded.Draw, "Pen", selected = t.kind == ToolKind.Pen, size = 44.dp) {
-                onChange(t.copy(kind = ToolKind.Pen))
+                pick(ToolKind.Pen)
             }
             IconBtn(Icons.Rounded.BorderColor, "Highlighter", selected = t.kind == ToolKind.Highlighter, size = 44.dp) {
-                onChange(t.copy(kind = ToolKind.Highlighter))
+                pick(ToolKind.Highlighter)
             }
             IconBtn(EraserIcon, "Eraser", selected = t.kind == ToolKind.Eraser, size = 44.dp) {
-                onChange(t.copy(kind = ToolKind.Eraser))
+                pick(ToolKind.Eraser)
             }
             IconBtn(Icons.Rounded.Gesture, "Lasso select", selected = t.kind == ToolKind.Lasso, size = 44.dp) {
-                onChange(t.copy(kind = ToolKind.Lasso))
+                pick(ToolKind.Lasso)
             }
             VDivider()
             IconBtn(
-                Icons.Rounded.TouchApp,
+                FingerDrawIcon,
                 if (t.fingerDraws) "Finger draws. Tap so fingers scroll." else "Finger scrolls. Tap so fingers draw.",
                 selected = t.fingerDraws,
                 size = 44.dp,
@@ -435,7 +455,6 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
 
 @Composable
 private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> Unit) {
-    val c = Sn.colors
     when (kind) {
         ToolKind.Pen -> {
             penColors.forEach { col ->
@@ -471,12 +490,12 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
             }
         }
 
-        ToolKind.Lasso -> Text(
-            "Draw a loop around ink to select it",
-            style = MaterialTheme.typography.labelMedium,
-            color = c.textSecondary,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-        )
+        ToolKind.Lasso -> {
+            IconBtn(LassoLoopIcon, "Outline with the loop", selected = !t.lassoBox) {
+                onChange(t.copy(lassoBox = false))
+            }
+            IconBtn(LassoBoxIcon, "Outline with a box", selected = t.lassoBox) { onChange(t.copy(lassoBox = true)) }
+        }
     }
 }
 

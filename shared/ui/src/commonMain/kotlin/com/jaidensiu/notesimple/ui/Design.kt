@@ -280,17 +280,21 @@ fun Modifier.pressable(
         )
 }
 
-/** A raised card or bar: soft shadow, surface fill, hairline edge. */
+/**
+ * A raised card or bar: soft shadow, surface fill, hairline edge. Fade it with [alpha], not an outer fade: an outer
+ * fade draws offscreen clipped to the bounds, cutting off the shadow until it ends.
+ */
 @Composable
-fun Modifier.floating(shape: Shape = RoundedCornerShape(22.dp), elevation: Dp = 10.dp): Modifier {
+fun Modifier.floating(shape: Shape = RoundedCornerShape(22.dp), elevation: Dp = 10.dp, alpha: Float = 1f): Modifier {
     val c = Sn.colors
     return this
         .shadow(
             elevation,
             shape,
-            ambientColor = Color.Black.copy(alpha = 0.10f),
-            spotColor = Color.Black.copy(alpha = 0.18f),
+            ambientColor = Color.Black.copy(alpha = 0.10f * alpha),
+            spotColor = Color.Black.copy(alpha = 0.18f * alpha),
         )
+        .graphicsLayer { this.alpha = alpha }
         .clip(shape)
         .background(c.surface)
         .border(0.5.dp, c.hairline, shape)

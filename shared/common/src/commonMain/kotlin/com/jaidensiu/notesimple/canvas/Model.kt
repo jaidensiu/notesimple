@@ -19,6 +19,8 @@ data class ToolState(
     val eraserSize: Float = 10f,
     /** When false (the default) only a stylus draws; fingers pan and zoom, so a resting hand can't leave marks. */
     val fingerDraws: Boolean = false,
+    /** Outline a lasso selection with the box around the ink instead of the drawn loop. */
+    val lassoBox: Boolean = false,
 )
 
 /** Selection made with the lasso, in view pixels for UI placement. */
