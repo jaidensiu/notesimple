@@ -20,7 +20,7 @@ pen input, and a Rust core for the document model, storage, ink geometry, and PD
 * [Project Structure](#project-structure)
 * [Requirements](#requirements)
 * [Build & Run](#build--run)
-* [Notes](#notes)
+* [AI Usage](#ai-usage)
 * [Attribution](#attribution)
 * [License](#license)
 
@@ -45,10 +45,11 @@ https://github.com/user-attachments/assets/7b76502b-d65b-4ffe-a1e4-3f1456809c56
 * **Cross-platform**: Android and iOS from one Kotlin codebase
 * **Low-latency ink**: pen and highlighter with pressure, front-buffered rendering on Android, 120 Hz on ProMotion iPads
 * **Palm-friendly**: by default only the stylus draws, and fingers pan and zoom
-* **Editing tools**: eraser, lasso select, move, recolor, copy and paste, undo and redo
-* **PDF annotation**: import PDFs (including password-protected ones) and export with your ink
-* **Paper templates**: blank, ruled, grid, dotted and Cornell, in common paper sizes (Letter by default)
-* **Library**: search, favorites, duplicate, rename, and a trash you can restore from
+* **Editing tools**: eraser, lasso select, move, copy and paste, undo and redo
+* **PDF annotation**: import PDFs and export with your annotations as a PDF
+* **Paper templates**: blank, ruled, grid, dotted and Cornell, in common paper sizes
+* **Library**: search by title, favorites, duplicate, rename, and a trash you can restore from
+* **Private**: all data stays on the device, with no cloud, no account and no analytics
 
 ## How It Works
 
@@ -206,11 +207,14 @@ Android Studio and IntelliJ install the pre-commit hook during Gradle sync. For 
 ./gradlew ktlintCheck
 ```
 
-## Notes
+## AI Usage
 
-* All data stays **on the device**. There is no cloud, no account, and no analytics.
-* Search in the library matches notebook titles, tags and folders.
-* If the PDF engine can't load on a device, export falls back to page images, and the app tells you.
+I used agentic coding tools as a development assistant, mainly to implement features and to learn areas outside my
+experience, such as some Kotlin Multiplatform APIs, Xcode and iOS tooling, and Rust programming.
+
+The product idea, architecture, and system design are my own, including the Kotlin/Rust boundary, the module structure,
+and the feature scope. I used AI to write code against those decisions, then reviewed the code and tested the results
+by hand.
 
 ## Attribution
 
