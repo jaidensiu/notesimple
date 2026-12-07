@@ -214,7 +214,7 @@ Android Studio and IntelliJ install the pre-commit hook during Gradle sync. For 
 2. Write with the pen, then switch to the highlighter (tap the active tool again to hide its options)
 3. Erase a stroke, then lasso some ink, drag it, and tap **Done**
 4. Pinch to zoom, then use **Undo** and **Redo**
-5. Tap **share** icon (top right) to share the notebook as a PDF
+5. Tap the **share** icon (top right) to share the notebook as a PDF
 
 On a device without a stylus, turn on the finger button (after the divider) to draw with your finger.
 
