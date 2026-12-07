@@ -1,5 +1,7 @@
 # Notesimple
 
+<img src="iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" alt="app icon" width="256" />
+
 A handwritten notes and PDF annotation app for Android and iOS.
 
 This app uses Kotlin Multiplatform for shared business logic, Compose Multiplatform for shared UI, native canvases for
