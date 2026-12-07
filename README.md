@@ -32,7 +32,13 @@ share the UI and canvas behavior, and Rust gives them one native engine for late
 
 ## Demo
 
-TODO: add Android and iOS demos
+### Android demo
+
+TODO
+
+### iOS demo
+
+https://github.com/user-attachments/assets/7b76502b-d65b-4ffe-a1e4-3f1456809c56
 
 ## Features
 
