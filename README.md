@@ -34,7 +34,7 @@ share the UI and canvas behavior, and Rust gives them one native engine for late
 
 ### Android demo
 
-TODO
+https://github.com/user-attachments/assets/73577b64-361e-49da-bbb1-87934be1b111
 
 ### iOS demo
 
