@@ -18,7 +18,7 @@ pen input, and a Rust core for the document model, storage, ink geometry, and PD
 * [Architecture](#architecture)
 * [Tech Stack](#tech-stack)
 * [Project Structure](#project-structure)
-* [Requirements](#requirements)
+* [Development Setup](#development-setup)
 * [Build & Run](#build--run)
 * [AI Usage](#ai-usage)
 * [Attribution](#attribution)
@@ -130,17 +130,20 @@ flowchart TD
 | `core/`          | Rust document model, storage, ink geometry, rendering, and PDF export          |
 | `scripts`        | `fetch-pdfium.sh`, which downloads and verifies PDFium                         |
 
-## Requirements
+## Development Setup
 
+* **macOS**
+* **Xcode 26+** (for iOS, deployment target iOS 17)
+* **Android Studio Quail 2 (2026.1.2)+** with the Android SDK and NDK (for Android)
 * **JDK 17+**
-* **Android Studio** with the Android SDK and NDK (for Android)
-* **Xcode 16+** on macOS (for iOS, deployment target iOS 17)
-* **Rust** via [rustup](https://rustup.rs), with these targets:
+* **Rust 1.89+** via [rustup](https://rustup.rs)
 
-  ```bash
-  rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim
-  cargo install cargo-ndk
-  ```
+Install the Rust targets and `cargo-ndk` once before your first build:
+
+```bash
+rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim
+cargo install cargo-ndk
+```
 
 ## Build & Run
 
