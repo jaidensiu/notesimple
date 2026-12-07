@@ -86,15 +86,16 @@ flowchart TD
     end
 
     subgraph common [":shared:common"]
-        models["Library and notebook view models"]
-        engine["CanvasEngine and tile cache"]
+        models["Library and notebook state"]
+        engine["Canvas: pen input, zoom, and page tiles"]
     end
 
     subgraph kotlinCore [":shared:core"]
-        bindings["Kotlin API and NativeCore bindings"]
+        bindings["Kotlin API and native bindings"]
     end
 
     screens --> models
+    screens --> engine
     androidInk <--> engine
     iosInk <--> engine
     models --> bindings
