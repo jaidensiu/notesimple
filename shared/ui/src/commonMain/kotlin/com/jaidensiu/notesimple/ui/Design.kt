@@ -377,11 +377,18 @@ fun <T : Any> rememberLast(value: T?): T? {
 @Composable
 fun VDivider() = Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(Sn.colors.hairline))
 
-/** iOS-style segmented control, drawn by us so it looks the same everywhere. */
+/** iOS-style segmented control, drawn by us so it looks the same everywhere. The thumb is inset 2dp, concentric. */
 @Composable
-fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun Segmented(
+    options: List<String>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    radius: Dp = 10.dp,
+    onSelect: (Int) -> Unit,
+) {
     val c = Sn.colors
-    BoxWithConstraints(modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill).padding(2.dp)) {
+    val thumb = RoundedCornerShape(radius - 2.dp)
+    BoxWithConstraints(modifier.height(36.dp).clip(RoundedCornerShape(radius)).background(c.fill).padding(2.dp)) {
         val segment = maxWidth / options.size.coerceAtLeast(1)
         // the thumb slides between segments, like UISegmentedControl
         val x by animateDpAsState(segment * selected.coerceAtLeast(0), Motion.gentle())
@@ -390,8 +397,8 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
                 .offset(x = x)
                 .width(segment)
                 .fillMaxHeight()
-                .shadow(1.dp, RoundedCornerShape(8.dp))
-                .clip(RoundedCornerShape(8.dp))
+                .shadow(1.dp, thumb)
+                .clip(thumb)
                 .background(c.surface),
         )
         Row(Modifier.fillMaxSize()) {

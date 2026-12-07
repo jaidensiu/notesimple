@@ -256,7 +256,7 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f, fill = false).height(BarHeight).floating().padding(4.dp),
+            Modifier.weight(1f, fill = false).height(BarHeight).floating(CircleShape).padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBtn(Icons.Rounded.ArrowBackIosNew, "Back to library", onClick = onBack)
@@ -282,7 +282,10 @@ private fun TopBar(
             }
         }
         Spacer(Modifier.width(8.dp))
-        Row(Modifier.height(BarHeight).floating().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.height(BarHeight).floating(CircleShape).padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconBtn(Icons.AutoMirrored.Rounded.Undo, "Undo", enabled = ui.canUndo && !ui.readOnly, onClick = onUndo)
             IconBtn(Icons.AutoMirrored.Rounded.Redo, "Redo", enabled = ui.canRedo && !ui.readOnly, onClick = onRedo)
             if (ui.exporting) {
@@ -342,7 +345,7 @@ private fun Notice(text: String, onDismiss: () -> Unit) {
     Row(
         Modifier.widthIn(
             max = 560.dp,
-        ).floating(RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        ).floating(RoundedCornerShape(25.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = c.text)
@@ -414,18 +417,18 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
                     val size = SizeTransform(clip = false) { _, _ -> Motion.standard() }
                     enter togetherWith fadeOut(tween(90)) using size
                 },
-                modifier = Modifier.height(OptionsRowHeight).floating(alpha = alpha),
+                modifier = Modifier.height(OptionsRowHeight).floating(CircleShape, alpha = alpha),
                 label = "toolOptions",
             ) { kind ->
                 Row(
-                    Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) { ToolOptions(kind, t, onChange) }
             }
         }
         Row(
-            Modifier.height(ToolRowHeight).floating().padding(4.dp),
+            Modifier.height(ToolRowHeight).floating(CircleShape).padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -480,7 +483,8 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
         }
 
         ToolKind.Eraser -> {
-            Segmented(listOf("Stroke", "Partial"), if (t.pixelEraser) 1 else 0, Modifier.width(168.dp)) {
+            val mode = if (t.pixelEraser) 1 else 0
+            Segmented(listOf("Stroke", "Partial"), mode, Modifier.width(168.dp), radius = 18.dp) {
                 onChange(t.copy(pixelEraser = it == 1))
             }
             VDivider()
@@ -490,10 +494,12 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
         }
 
         ToolKind.Lasso -> {
-            IconBtn(LassoLoopIcon, "Outline with the loop", selected = !t.lassoBox) {
+            IconBtn(LassoLoopIcon, "Outline with the loop", selected = !t.lassoBox, size = 36.dp) {
                 onChange(t.copy(lassoBox = false))
             }
-            IconBtn(LassoBoxIcon, "Outline with a box", selected = t.lassoBox) { onChange(t.copy(lassoBox = true)) }
+            IconBtn(LassoBoxIcon, "Outline with a box", selected = t.lassoBox, size = 36.dp) {
+                onChange(t.copy(lassoBox = true))
+            }
         }
     }
 }
@@ -552,15 +558,15 @@ private fun SelectionActions(engine: CanvasEngine, topInset: Float, bottomInset:
                     }
                     layout(w, h) { p.place(x, y) }
                 }
-                .floating()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .floating(CircleShape)
+                .padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = Sn.colors.danger) {
                 engine.deleteSelection()
             }
             VDivider()
-            PillButton("Done", style = PillStyle.Plain) { engine.clearSelection() }
+            PillButton("Done", Modifier.height(40.dp), style = PillStyle.Plain) { engine.clearSelection() }
         }
     }
 }
