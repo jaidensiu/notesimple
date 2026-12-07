@@ -51,8 +51,6 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.graphics.core)
             implementation(libs.androidx.motionprediction)
-            implementation(libs.androidx.biometric)
-            implementation(libs.androidx.fragment)
         }
         commonMain.dependencies {
             api(project(":shared:common"))

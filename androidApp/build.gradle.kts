@@ -67,7 +67,6 @@ tasks.named("preBuild") { dependsOn(buildRustCore) }
 
 dependencies {
     implementation(project(":shared:ui"))
-    implementation(libs.androidx.fragment)
 
     implementation(libs.androidx.activity.compose)
 

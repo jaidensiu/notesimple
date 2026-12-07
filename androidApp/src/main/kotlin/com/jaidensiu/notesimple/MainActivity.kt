@@ -1,13 +1,12 @@
 package com.jaidensiu.notesimple
 
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.fragment.app.FragmentActivity
 import com.jaidensiu.notesimple.ui.App
 
-// FragmentActivity (not ComponentActivity) so BiometricPrompt can attach for the optional app lock.
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
