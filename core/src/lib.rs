@@ -8,6 +8,7 @@ pub mod ffi;
 pub mod geometry;
 pub mod index;
 pub mod library;
+pub mod method;
 pub mod model;
 pub mod notebook;
 pub mod pdf;

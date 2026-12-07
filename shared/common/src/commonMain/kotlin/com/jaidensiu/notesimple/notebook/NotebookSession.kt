@@ -2,6 +2,7 @@ package com.jaidensiu.notesimple.notebook
 
 import com.jaidensiu.notesimple.core.Changes
 import com.jaidensiu.notesimple.core.Core
+import com.jaidensiu.notesimple.core.CoreMethod
 import com.jaidensiu.notesimple.core.ExportOptions
 import com.jaidensiu.notesimple.core.ExportResult
 import com.jaidensiu.notesimple.core.LassoResult
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonArray
@@ -48,7 +50,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
 
     private suspend fun apply(ch: Changes): Changes {
         if (ch.structure) {
-            _state.value = core.call("nb.state") { put("id", id) }
+            _state.value = core.call(CoreMethod.NotebookState) { put("id", id) }
         } else {
             _state.update { s ->
                 s.copy(
@@ -68,18 +70,17 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         return ch
     }
 
-    private suspend fun edit(method: String, args: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): Changes =
-        mutex.withLock {
-            apply(
-                core.call<Changes>(method) {
-                    put("id", id)
-                    args()
-                },
-            )
-        }
+    private suspend fun edit(method: CoreMethod, args: JsonObjectBuilder.() -> Unit = {}): Changes = mutex.withLock {
+        apply(
+            core.call<Changes>(method) {
+                put("id", id)
+                args()
+            },
+        )
+    }
 
     suspend fun addStroke(page: String, s: StrokeInput): Changes = mutex.withLock {
-        val r = core.call<WithChanges>("nb.add_stroke") {
+        val r = core.call<WithChanges>(CoreMethod.NotebookAddStroke) {
             put("id", id)
             put("page", page)
             putJsonObject("stroke") {
@@ -95,7 +96,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
     }
 
     suspend fun erase(page: String, path: FloatArray, radius: Float, pixel: Boolean, highlighterOnly: Boolean = false) =
-        edit("nb.erase") {
+        edit(CoreMethod.NotebookErase) {
             put("page", page)
             put("path", points(path))
             put("radius", radius)
@@ -104,27 +105,27 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         }
 
     suspend fun lasso(page: String, polygon: FloatArray): LassoResult = mutex.withLock {
-        core.call("nb.lasso") {
+        core.call(CoreMethod.NotebookLasso) {
             put("id", id)
             put("page", page)
             put("polygon", points(polygon))
         }
     }
 
-    suspend fun transform(page: String, ids: List<String>, matrix: FloatArray) = edit("nb.transform") {
+    suspend fun transform(page: String, ids: List<String>, matrix: FloatArray) = edit(CoreMethod.NotebookTransform) {
         put("page", page)
         putJsonArray("ids") { ids.forEach { add(it) } }
         putJsonArray("matrix") { matrix.forEach { add(it) } }
     }
 
-    suspend fun deleteObjects(page: String, ids: List<String>) = edit("nb.delete_objects") {
+    suspend fun deleteObjects(page: String, ids: List<String>) = edit(CoreMethod.NotebookDeleteObjects) {
         put("page", page)
         putJsonArray("ids") { ids.forEach { add(it) } }
     }
 
     /** Copies objects to the app-wide clipboard; returns how many were copied. */
     suspend fun copy(page: String, ids: List<String>): Int = mutex.withLock {
-        core.call("nb.copy") {
+        core.call(CoreMethod.NotebookCopy) {
             put("id", id)
             put("page", page)
             putJsonArray("ids") { ids.forEach { add(it) } }
@@ -133,7 +134,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
 
     /** Pastes the clipboard centered on ([x], [y]) in base page points. */
     suspend fun paste(page: String, x: Float, y: Float): LassoResult = mutex.withLock {
-        val r = core.call<PasteResult>("nb.paste") {
+        val r = core.call<PasteResult>(CoreMethod.NotebookPaste) {
             put("id", id)
             put("page", page)
             putJsonArray("at") {
@@ -145,17 +146,19 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         LassoResult(r.ids, r.bounds)
     }
 
-    suspend fun hasClipboard(): Boolean = core.call("clipboard.has") {}
+    suspend fun hasClipboard(): Boolean = core.call(CoreMethod.ClipboardHas)
 
-    suspend fun recolor(page: String, ids: List<String>, color: Long) = edit("nb.recolor") {
-        put("page", page)
-        putJsonArray("ids") { ids.forEach { add(it) } }
-        put("color", color)
+    suspend fun recolor(page: String, ids: List<String>, color: Long) {
+        edit(CoreMethod.NotebookRecolor) {
+            put("page", page)
+            putJsonArray("ids") { ids.forEach { add(it) } }
+            put("color", color)
+        }
     }
 
     suspend fun hide(page: String?, ids: List<String>) {
         core.raw(
-            "nb.hide",
+            CoreMethod.NotebookHide,
             kotlinx.serialization.json.buildJsonObject {
                 put("id", id)
                 if (page != null) put("page", page)
@@ -166,7 +169,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
 
     suspend fun gesture(begin: Boolean) = mutex.withLock {
         core.raw(
-            "nb.gesture",
+            CoreMethod.NotebookGesture,
             kotlinx.serialization.json.buildJsonObject {
                 put("id", id)
                 put("begin", begin)
@@ -174,12 +177,17 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         )
     }
 
-    suspend fun undo() = edit("nb.undo") {}
-    suspend fun redo() = edit("nb.redo") {}
+    suspend fun undo() {
+        edit(CoreMethod.NotebookUndo)
+    }
+
+    suspend fun redo() {
+        edit(CoreMethod.NotebookRedo)
+    }
 
     suspend fun insertBlank(at: Int, count: Int = 1) = mutex.withLock {
         apply(
-            core.call<WithChanges>("nb.insert_blank") {
+            core.call<WithChanges>(CoreMethod.NotebookInsertBlank) {
                 put("id", id)
                 put("at", at)
                 put("count", count)
@@ -187,7 +195,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         )
     }
 
-    suspend fun deletePages(ids: List<String>) = edit("nb.edit") {
+    suspend fun deletePages(ids: List<String>) = edit(CoreMethod.NotebookEdit) {
         putJsonArray("ops") {
             add(
                 kotlinx.serialization.json.buildJsonObject {
@@ -199,7 +207,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
         }
     }
 
-    suspend fun rotatePage(pageId: String, rotation: Int) = edit("nb.edit") {
+    suspend fun rotatePage(pageId: String, rotation: Int) = edit(CoreMethod.NotebookEdit) {
         putJsonArray("ops") {
             add(
                 kotlinx.serialization.json.buildJsonObject {
@@ -213,7 +221,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
 
     suspend fun setPosition(page: Int, zoom: Float) {
         core.raw(
-            "nb.set_position",
+            CoreMethod.NotebookSetPosition,
             kotlinx.serialization.json.buildJsonObject {
                 put("id", id)
                 put("page", page)
@@ -223,7 +231,7 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
     }
 
     suspend fun exportPdf(path: String, options: ExportOptions = ExportOptions()): ExportResult = mutex.withLock {
-        core.call("nb.export_pdf") {
+        core.call(CoreMethod.NotebookExportPdf) {
             put("id", id)
             put("path", path)
             put(
@@ -234,17 +242,17 @@ class NotebookSession(val id: String, private val core: Core, initial: NotebookS
     }
 
     suspend fun flush() = mutex.withLock {
-        core.raw("nb.flush", kotlinx.serialization.json.buildJsonObject { put("id", id) })
+        core.raw(CoreMethod.NotebookFlush, kotlinx.serialization.json.buildJsonObject { put("id", id) })
     }
 
     /** Flushes, reindexes and releases the notebook. */
     suspend fun close() = mutex.withLock {
-        core.raw("nb.close", kotlinx.serialization.json.buildJsonObject { put("id", id) })
+        core.raw(CoreMethod.NotebookClose, kotlinx.serialization.json.buildJsonObject { put("id", id) })
     }
 
     companion object {
         suspend fun open(core: Core, id: String): NotebookSession =
-            NotebookSession(id, core, core.call("nb.open") { put("id", id) })
+            NotebookSession(id, core, core.call(CoreMethod.NotebookOpen) { put("id", id) })
 
         fun points(flat: FloatArray) = buildJsonArray {
             var i = 0

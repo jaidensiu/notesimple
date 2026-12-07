@@ -11,6 +11,7 @@ use crate::edit::{self, EraseMode};
 use crate::error::{CoreError, Result};
 use crate::export::{self, ExportOptions, Snapshot};
 use crate::library::{self, JobHandle, Library};
+use crate::method::Method;
 use crate::model::*;
 use crate::notebook::{Changes, Notebook, Op};
 
@@ -134,8 +135,9 @@ fn lock_file_check(nb: &Notebook, device: &str) -> Option<Value> {
 }
 
 fn dispatch(method: &str, a: &Value) -> Result<Value> {
-    match method {
-        "init" => {
+    let m = Method::parse(method).ok_or_else(|| CoreError::invalid(format!("unknown method `{method}`")))?;
+    match m {
+        Method::Init => {
             let root: String = arg(a, "root")?;
             let device: String = opt(a, "device")?.unwrap_or_else(|| "device".into());
             // a missing PDF engine must not lock users out of their notebooks: report it and carry on
@@ -148,8 +150,8 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
         }
 
         // -------------------------------------------------------- library
-        "library.list" => Ok(serde_json::to_value(lib()?.list()?)?),
-        "library.create" => {
+        Method::LibraryList => Ok(serde_json::to_value(lib()?.list()?)?),
+        Method::LibraryCreate => {
             let template: Template = opt(a, "template")?.unwrap_or_default();
             let meta = lib()?.create(
                 &opt::<String>(a, "title")?.unwrap_or_else(|| "Untitled".into()),
@@ -160,7 +162,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             )?;
             Ok(serde_json::to_value(meta)?)
         }
-        "library.import_pdf" => {
+        Method::LibraryImportPdf => {
             let job_id: Option<String> = opt(a, "job")?;
             let job = JobHandle::new(job_id.as_deref());
             let path: String = arg(a, "path")?;
@@ -175,23 +177,23 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(serde_json::to_value(res?)?)
         }
-        "library.rename" => Ok(serde_json::to_value(lib()?.rename(&arg::<String>(a, "id")?, &arg::<String>(a, "title")?)?)?),
-        "library.update" => Ok(serde_json::to_value(lib()?.set_favorite(&arg::<String>(a, "id")?, arg(a, "favorite")?)?)?),
-        "library.trash" | "library.restore" => {
+        Method::LibraryRename => Ok(serde_json::to_value(lib()?.rename(&arg::<String>(a, "id")?, &arg::<String>(a, "title")?)?)?),
+        Method::LibraryUpdate => Ok(serde_json::to_value(lib()?.set_favorite(&arg::<String>(a, "id")?, arg(a, "favorite")?)?)?),
+        Method::LibraryTrash | Method::LibraryRestore => {
             let ids: Vec<String> = arg(a, "ids")?;
             for id in &ids {
-                lib()?.set_trashed(id, method == "library.trash")?;
+                lib()?.set_trashed(id, m == Method::LibraryTrash)?;
             }
             Ok(json!(ids.len()))
         }
-        "library.purge" => {
+        Method::LibraryPurge => {
             let ids: Vec<String> = arg(a, "ids")?;
             for id in &ids {
                 lib()?.purge(id)?;
             }
             Ok(json!(ids.len()))
         }
-        "library.empty_trash" => {
+        Method::LibraryEmptyTrash => {
             let l = lib()?;
             let mut n = 0;
             for e in l.list()?.notebooks {
@@ -202,15 +204,15 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(json!(n))
         }
-        "library.duplicate" => Ok(serde_json::to_value(lib()?.duplicate(&arg::<String>(a, "id")?)?)?),
-        "library.search" => Ok(serde_json::to_value(lib()?.index.search(&arg::<String>(a, "query")?, opt(a, "limit")?.unwrap_or(100))?)?),
-        "library.reindex" => match opt::<String>(a, "id")? {
+        Method::LibraryDuplicate => Ok(serde_json::to_value(lib()?.duplicate(&arg::<String>(a, "id")?)?)?),
+        Method::LibrarySearch => Ok(serde_json::to_value(lib()?.index.search(&arg::<String>(a, "query")?, opt(a, "limit")?.unwrap_or(100))?)?),
+        Method::LibraryReindex => match opt::<String>(a, "id")? {
             Some(id) => lib()?.index_notebook(&id).map(|_| json!(1)),
             None => lib()?.reindex_all().map(|n| json!(n)),
         },
-        "library.storage" => lib()?.storage_info(),
-        "library.verify" => lib()?.verify(opt(a, "deep")?.unwrap_or(false)),
-        "library.export_archive" => {
+        Method::LibraryStorage => lib()?.storage_info(),
+        Method::LibraryVerify => lib()?.verify(opt(a, "deep")?.unwrap_or(false)),
+        Method::LibraryExportArchive => {
             let job_id: Option<String> = opt(a, "job")?;
             let job = JobHandle::new(job_id.as_deref());
             let res = lib()?.export_archive(&arg::<Vec<String>>(a, "ids")?, Path::new(&arg::<String>(a, "path")?), &job);
@@ -219,7 +221,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(json!({ "size": res? }))
         }
-        "library.import_archive" => {
+        Method::LibraryImportArchive => {
             let job_id: Option<String> = opt(a, "job")?;
             let job = JobHandle::new(job_id.as_deref());
             let res = lib()?.import_archive(Path::new(&arg::<String>(a, "path")?), opt(a, "replace")?.unwrap_or(false), &job);
@@ -228,7 +230,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(serde_json::to_value(res?)?)
         }
-        "library.backup" => {
+        Method::LibraryBackup => {
             let job_id: Option<String> = opt(a, "job")?;
             let job = JobHandle::new(job_id.as_deref());
             let res = lib()?.backup(Path::new(&arg::<String>(a, "dir")?), opt(a, "keep")?.unwrap_or(5), &job);
@@ -237,17 +239,17 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(json!({ "path": res?.to_string_lossy() }))
         }
-        "library.flush_all" => lib()?.flush_all().map(|_| json!(true)),
-        "job.status" => Ok(serde_json::to_value(library::job_status(&arg::<String>(a, "job")?))?),
-        "job.cancel" => {
+        Method::LibraryFlushAll => lib()?.flush_all().map(|_| json!(true)),
+        Method::JobStatus => Ok(serde_json::to_value(library::job_status(&arg::<String>(a, "job")?))?),
+        Method::JobCancel => {
             library::job_cancel(&arg::<String>(a, "job")?);
             Ok(json!(true))
         }
-        "settings.get" => Ok(lib()?.settings()),
-        "settings.set" => lib()?.set_settings(arg(a, "patch")?),
+        Method::SettingsGet => Ok(lib()?.settings()),
+        Method::SettingsSet => lib()?.set_settings(arg(a, "patch")?),
 
         // -------------------------------------------------------- notebook session
-        "nb.open" => {
+        Method::NotebookOpen => {
             let id: String = arg(a, "id")?;
             let l = lib()?;
             let nb = l.open(&id)?;
@@ -257,115 +259,115 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             g.recovered = 0;
             Ok(st)
         }
-        "nb.close" => lib()?.close(&arg::<String>(a, "id")?).map(|_| json!(true)),
-        "nb.flush" => with_nb(a, |nb| nb.flush().map(|_| json!(true))),
-        "nb.state" => with_nb(a, |nb| Ok(notebook_state(nb))),
-        "nb.set_position" => with_nb(a, |nb| {
+        Method::NotebookClose => lib()?.close(&arg::<String>(a, "id")?).map(|_| json!(true)),
+        Method::NotebookFlush => with_nb(a, |nb| nb.flush().map(|_| json!(true))),
+        Method::NotebookState => with_nb(a, |nb| Ok(notebook_state(nb))),
+        Method::NotebookSetPosition => with_nb(a, |nb| {
             nb.meta.last_page = opt(a, "page")?.unwrap_or(nb.meta.last_page);
             nb.meta.last_zoom = opt(a, "zoom")?.unwrap_or(nb.meta.last_zoom);
             nb.save_meta().map(|_| json!(true))
         }),
-        "nb.edit" => with_nb(a, |nb| {
+        Method::NotebookEdit => with_nb(a, |nb| {
             let ops: Vec<Op> = arg(a, "ops")?;
             let ch = nb.edit(ops)?;
             Ok(changes(nb, ch))
         }),
-        "nb.undo" => with_nb(a, |nb| {
+        Method::NotebookUndo => with_nb(a, |nb| {
             let ch = nb.undo()?.unwrap_or_default();
             Ok(changes(nb, ch))
         }),
-        "nb.redo" => with_nb(a, |nb| {
+        Method::NotebookRedo => with_nb(a, |nb| {
             let ch = nb.redo()?.unwrap_or_default();
             Ok(changes(nb, ch))
         }),
-        "nb.gesture" => with_nb(a, |nb| {
+        Method::NotebookGesture => with_nb(a, |nb| {
             if arg::<bool>(a, "begin")? { nb.begin_gesture() } else { nb.end_gesture() }
             Ok(json!({ "can_undo": nb.can_undo(), "can_redo": nb.can_redo() }))
         }),
-        "nb.hide" => with_nb(a, |nb| {
+        Method::NotebookHide => with_nb(a, |nb| {
             nb.hidden = match opt::<String>(a, "page")? {
                 Some(p) => Some((p, arg::<Vec<String>>(a, "ids")?.into_iter().collect())),
                 None => None,
             };
             Ok(json!(true))
         }),
-        "nb.objects" => with_nb(a, |nb| {
+        Method::NotebookObjects => with_nb(a, |nb| {
             let page: String = arg(a, "page")?;
             let ids: Option<Vec<String>> = opt(a, "ids")?;
             let c = nb.content(&page)?;
             let objs: Vec<&Object> = c.objects.iter().filter(|o| ids.as_ref().is_none_or(|ids| ids.iter().any(|i| i == o.id()))).collect();
             Ok(serde_json::to_value(objs)?)
         }),
-        "nb.add_stroke" => with_nb(a, |nb| {
+        Method::NotebookAddStroke => with_nb(a, |nb| {
             let stroke = stroke_arg(a.get("stroke").unwrap_or(&Value::Null))?;
             let (ch, obj) = edit::add_stroke(nb, &arg::<String>(a, "page")?, stroke, opt(a, "recognize")?.unwrap_or(false))?;
             Ok(json!({ "changes": changes(nb, ch), "object": obj }))
         }),
-        "nb.add_objects" => with_nb(a, |nb| {
+        Method::NotebookAddObjects => with_nb(a, |nb| {
             let ch = edit::add_objects(nb, &arg::<String>(a, "page")?, arg(a, "objects")?)?;
             Ok(changes(nb, ch))
         }),
-        "nb.replace_objects" => with_nb(a, |nb| {
+        Method::NotebookReplaceObjects => with_nb(a, |nb| {
             let ch = edit::replace(nb, &arg::<String>(a, "page")?, arg(a, "objects")?)?;
             Ok(changes(nb, ch))
         }),
-        "nb.erase" => with_nb(a, |nb| {
+        Method::NotebookErase => with_nb(a, |nb| {
             let ch = edit::erase(nb, &arg::<String>(a, "page")?, &arg::<Vec<[f32; 2]>>(a, "path")?, arg(a, "radius")?, arg::<EraseMode>(a, "mode")?, opt(a, "highlighter_only")?.unwrap_or(false))?;
             Ok(changes(nb, ch))
         }),
-        "nb.lasso" => with_nb(a, |nb| {
+        Method::NotebookLasso => with_nb(a, |nb| {
             let page: String = arg(a, "page")?;
             let ids = edit::lasso(nb, &page, &arg::<Vec<[f32; 2]>>(a, "polygon")?)?;
             let b = edit::bounds_of(nb, &page, &ids)?;
             Ok(json!({ "ids": ids, "bounds": b }))
         }),
-        "nb.bounds" => with_nb(a, |nb| Ok(serde_json::to_value(edit::bounds_of(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?)?)?)),
-        "nb.hit" => with_nb(a, |nb| Ok(serde_json::to_value(edit::hit(nb, &arg::<String>(a, "page")?, arg(a, "x")?, arg(a, "y")?, opt(a, "radius")?.unwrap_or(6.0))?)?)),
-        "nb.transform" => with_nb(a, |nb| {
+        Method::NotebookBounds => with_nb(a, |nb| Ok(serde_json::to_value(edit::bounds_of(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?)?)?)),
+        Method::NotebookHit => with_nb(a, |nb| Ok(serde_json::to_value(edit::hit(nb, &arg::<String>(a, "page")?, arg(a, "x")?, arg(a, "y")?, opt(a, "radius")?.unwrap_or(6.0))?)?)),
+        Method::NotebookTransform => with_nb(a, |nb| {
             let ch = edit::transform(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?, &Affine(arg(a, "matrix")?))?;
             Ok(changes(nb, ch))
         }),
-        "nb.recolor" => with_nb(a, |nb| {
+        Method::NotebookRecolor => with_nb(a, |nb| {
             let ch = edit::recolor(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?, arg(a, "color")?)?;
             Ok(changes(nb, ch))
         }),
-        "nb.delete_objects" => with_nb(a, |nb| {
+        Method::NotebookDeleteObjects => with_nb(a, |nb| {
             let ch = edit::delete(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?)?;
             Ok(changes(nb, ch))
         }),
-        "nb.reorder" => with_nb(a, |nb| {
+        Method::NotebookReorder => with_nb(a, |nb| {
             let ch = edit::reorder(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?, arg(a, "front")?)?;
             Ok(changes(nb, ch))
         }),
-        "nb.duplicate_objects" => with_nb(a, |nb| {
+        Method::NotebookDuplicateObjects => with_nb(a, |nb| {
             let (ch, ids) = edit::duplicate(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?, opt(a, "dx")?.unwrap_or(12.0), opt(a, "dy")?.unwrap_or(12.0))?;
             Ok(json!({ "changes": changes(nb, ch), "ids": ids }))
         }),
-        "nb.copy" => with_nb(a, |nb| Ok(json!(edit::copy(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?)?))),
-        "nb.paste" => with_nb(a, |nb| {
+        Method::NotebookCopy => with_nb(a, |nb| Ok(json!(edit::copy(nb, &arg::<String>(a, "page")?, &arg::<Vec<String>>(a, "ids")?)?))),
+        Method::NotebookPaste => with_nb(a, |nb| {
             let at: Option<[f32; 2]> = opt(a, "at")?;
             let page: String = arg(a, "page")?;
             let (ch, ids) = edit::paste(nb, &page, at.map(|p| (p[0], p[1])))?;
             let b = edit::bounds_of(nb, &page, &ids)?;
             Ok(json!({ "changes": changes(nb, ch), "ids": ids, "bounds": b }))
         }),
-        "clipboard.has" => Ok(json!(edit::has_clip())),
-        "nb.text_span" => with_nb(a, |nb| {
+        Method::ClipboardHas => Ok(json!(edit::has_clip())),
+        Method::NotebookTextSpan => with_nb(a, |nb| {
             let (f, t): ([f32; 2], [f32; 2]) = (arg(a, "from")?, arg(a, "to")?);
             Ok(serde_json::to_value(edit::text_span(nb, &arg::<String>(a, "page")?, (f[0], f[1]), (t[0], t[1]))?)?)
         }),
-        "nb.text_markup" => with_nb(a, |nb| {
+        Method::NotebookTextMarkup => with_nb(a, |nb| {
             let (f, t): ([f32; 2], [f32; 2]) = (arg(a, "from")?, arg(a, "to")?);
             match edit::text_markup(nb, &arg::<String>(a, "page")?, (f[0], f[1]), (t[0], t[1]), arg(a, "kind")?, arg(a, "color")?)? {
                 Some((ch, obj)) => Ok(json!({ "changes": changes(nb, ch), "object": obj })),
                 None => Ok(Value::Null),
             }
         }),
-        "nb.insert_image" => with_nb(a, |nb| {
+        Method::NotebookInsertImage => with_nb(a, |nb| {
             let (ch, obj) = edit::insert_image(nb, &arg::<String>(a, "page")?, Path::new(&arg::<String>(a, "path")?), arg(a, "x")?, arg(a, "y")?, opt(a, "max_width")?.unwrap_or(240.0))?;
             Ok(json!({ "changes": changes(nb, ch), "object": obj }))
         }),
-        "nb.search" => with_nb(a, |nb| {
+        Method::NotebookSearch => with_nb(a, |nb| {
             let q: String = arg(a, "query")?;
             let mut out = vec![];
             for p in nb.manifest.pages.clone() {
@@ -393,7 +395,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(json!(out))
         }),
-        "nb.outline" => with_nb(a, |nb| {
+        Method::NotebookOutline => with_nb(a, |nb| {
             let mut out = vec![];
             for s in &nb.manifest.sources {
                 let path = nb.source_path(&s.hash).to_string_lossy().to_string();
@@ -402,7 +404,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(json!(out))
         }),
-        "nb.insert_blank" => with_nb(a, |nb| {
+        Method::NotebookInsertBlank => with_nb(a, |nb| {
             let at: usize = arg(a, "at")?;
             let count: usize = opt(a, "count")?.unwrap_or(1);
             let template: Option<Template> = opt(a, "template")?;
@@ -425,7 +427,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let ch = nb.edit(vec![Op::InsertPages { at, contents: vec![None; pages.len()], pages }])?;
             Ok(json!({ "changes": changes(nb, ch), "ids": ids }))
         }),
-        "nb.duplicate_pages" => with_nb(a, |nb| {
+        Method::NotebookDuplicatePages => with_nb(a, |nb| {
             let ids: Vec<String> = arg(a, "pages")?;
             let mut ops = vec![];
             let mut new_ids = vec![];
@@ -444,7 +446,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let ch = nb.edit(ops)?;
             Ok(json!({ "changes": changes(nb, ch), "ids": new_ids }))
         }),
-        "nb.add_pdf" => {
+        Method::NotebookAddPdf => {
             let job_id: Option<String> = opt(a, "job")?;
             let job = JobHandle::new(job_id.as_deref());
             let path: String = arg(a, "path")?;
@@ -465,7 +467,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             res
         }
-        "nb.copy_pages_to" => {
+        Method::NotebookCopyPagesTo => {
             // copy pages (content, sources, assets) into another notebook; the caller deletes them
             // from the source afterwards for a move
             let id: String = arg(a, "id")?;
@@ -514,7 +516,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             l.close(&target)?;
             res.map(|_| json!(true))
         }
-        "nb.export_pdf" => {
+        Method::NotebookExportPdf => {
             let id: String = arg(a, "id")?;
             let opts: ExportOptions = opt(a, "options")?.unwrap_or_default();
             let job_id: Option<String> = opt(a, "job")?;
@@ -526,7 +528,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(serde_json::to_value(res?)?)
         }
-        "nb.export_images" => {
+        Method::NotebookExportImages => {
             let id: String = arg(a, "id")?;
             let job_id: Option<String> = opt(a, "job")?;
             let job = JobHandle::new(job_id.as_deref());
@@ -546,11 +548,10 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             }
             Ok(json!(res?))
         }
-        "geometry.recognize" => {
+        Method::GeometryRecognize => {
             let s: Stroke = arg(a, "stroke")?;
             Ok(serde_json::to_value(crate::geometry::recognize_shape(&s))?)
         }
-        _ => Err(CoreError::invalid(format!("unknown method `{method}`"))),
     }
 }
 

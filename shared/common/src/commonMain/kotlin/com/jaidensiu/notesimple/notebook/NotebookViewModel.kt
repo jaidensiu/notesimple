@@ -6,6 +6,7 @@ import com.jaidensiu.notesimple.canvas.CanvasEngine
 import com.jaidensiu.notesimple.canvas.ToolState
 import com.jaidensiu.notesimple.core.Core
 import com.jaidensiu.notesimple.core.CoreJson
+import com.jaidensiu.notesimple.core.CoreMethod
 import com.jaidensiu.notesimple.core.ExportOptions
 import com.jaidensiu.notesimple.core.ExportResult
 import com.jaidensiu.notesimple.di.AppPlatform
@@ -121,7 +122,9 @@ class NotebookViewModel(
 
     /** The tool setup saved in the library settings; defaults if none was saved or it can't be read. */
     private suspend fun loadTools(): ToolState = try {
-        core.raw("settings.get").jsonObject["tools"]?.let { core.decode(ToolState.serializer(), it) } ?: ToolState()
+        core.raw(CoreMethod.SettingsGet).jsonObject["tools"]
+            ?.let { core.decode(ToolState.serializer(), it) }
+            ?: ToolState()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
@@ -132,7 +135,7 @@ class NotebookViewModel(
     private suspend fun saveTools(t: ToolState) {
         try {
             val tools = CoreJson.encodeToJsonElement(ToolState.serializer(), t)
-            core.raw("settings.set", buildJsonObject { put("patch", buildJsonObject { put("tools", tools) }) })
+            core.raw(CoreMethod.SettingsSet, buildJsonObject { put("patch", buildJsonObject { put("tools", tools) }) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

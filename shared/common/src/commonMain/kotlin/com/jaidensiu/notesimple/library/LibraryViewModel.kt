@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jaidensiu.notesimple.core.Core
 import com.jaidensiu.notesimple.core.CoreException
+import com.jaidensiu.notesimple.core.CoreJson
+import com.jaidensiu.notesimple.core.CoreMethod
 import com.jaidensiu.notesimple.core.Listing
 import com.jaidensiu.notesimple.core.NativeCore
 import com.jaidensiu.notesimple.core.NotebookEntry
@@ -18,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,53 +31,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.time.Duration.Companion.milliseconds
-
-enum class LibraryFilter { All, Favorites, Trash }
-
-data class LibraryUiState(
-    val loading: Boolean = true,
-    val listing: Listing = Listing(),
-    val filter: LibraryFilter = LibraryFilter.All,
-    val query: String = "",
-    val hits: List<SearchHit> = emptyList(),
-    val busy: String? = null,
-    val savingNotebooks: Set<String> = emptySet(),
-    val pdfAvailable: Boolean = true,
-    /** Fatal startup failure (library could not be opened). */
-    val fatal: String? = null,
-) {
-    val visible: List<NotebookEntry>
-        get() {
-            val all = listing.notebooks
-            val base = when (filter) {
-                LibraryFilter.Trash -> all.filter { it.trashed != null }
-                LibraryFilter.Favorites -> all.filter { it.trashed == null && it.favorite }
-                LibraryFilter.All -> all.filter { it.trashed == null }
-            }
-            val q = query.trim()
-            if (q.isEmpty()) return base.sortedByDescending { it.modified }
-            val hitIds = hits.mapTo(HashSet()) { it.notebook }
-            return base.filter { it.title.contains(q, ignoreCase = true) || it.id in hitIds }
-                .sortedByDescending { it.modified }
-        }
-}
-
-sealed interface LibraryEvent {
-    data class Opened(val id: String) : LibraryEvent
-    data class Message(val text: String) : LibraryEvent
-
-    /** Import found an existing copy; the UI asks whether to import again. */
-    data class Duplicate(val path: String, val title: String?) : LibraryEvent
-
-    /** Import refused a PDF that needs a password to open; those aren't supported. */
-    data object PasswordProtected : LibraryEvent
-}
 
 @Inject
 @ViewModelKey
@@ -87,28 +50,14 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
     val events: StateFlow<List<LibraryEvent>> = _events.asStateFlow()
     private var searchJob: Job? = null
     private val listingMutex = Mutex()
+    private val thumbs = HashMap<String, ByteArray>()
 
     init {
         viewModelScope.launch { refreshListing() }
     }
 
-    fun consume(e: LibraryEvent) = _events.update { it - e }
-    private fun emit(e: LibraryEvent) = _events.update { it + e }
-
-    private suspend fun refreshListing() = listingMutex.withLock {
-        try {
-            val info = startup.ready()
-            val listing = core.call<Listing>("library.list")
-            _state.update { it.copy(loading = false, listing = listing, pdfAvailable = info.pdf, fatal = null) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (_state.value.loading) {
-                _state.update { it.copy(loading = false, fatal = e.message ?: e.toString()) }
-            } else {
-                emit(LibraryEvent.Message("Couldn't refresh the library: ${e.message}"))
-            }
-        }
+    fun consume(e: LibraryEvent) {
+        _events.update { it - e }
     }
 
     fun notebookSaving(id: String, save: Deferred<String?>) {
@@ -123,7 +72,9 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
         }
     }
 
-    fun setFilter(f: LibraryFilter) = _state.update { it.copy(filter = f) }
+    fun setFilter(f: LibraryFilter) {
+        _state.update { it.copy(filter = f) }
+    }
 
     fun setQuery(q: String) {
         _state.update { it.copy(query = q) }
@@ -135,7 +86,7 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
         searchJob = viewModelScope.launch {
             delay(200.milliseconds)
             val hits = runCatching {
-                core.call<List<SearchHit>>("library.search") {
+                core.call<List<SearchHit>>(CoreMethod.LibrarySearch) {
                     put("query", q)
                     put("limit", 200)
                 }
@@ -153,37 +104,26 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
         }
     }
 
-    private fun op(label: String?, failure: String, block: suspend () -> Unit) {
-        viewModelScope.launch {
-            if (label != null) _state.update { it.copy(busy = label) }
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                emit(LibraryEvent.Message("$failure: ${(e as? CoreException)?.message ?: e.message}"))
-            } finally {
-                if (label != null) _state.update { it.copy(busy = null) }
-                refreshListing()
+    fun create(title: String, template: Template, width: Float, height: Float) {
+        operation(null, "Couldn't create notebook") {
+            val meta = core.call<NotebookEntry>(CoreMethod.LibraryCreate) {
+                put("title", title.ifBlank { "Untitled" })
+                put(
+                    "template",
+                    CoreJson.encodeToJsonElement(Template.serializer(), template),
+                )
+                put("width", width)
+                put("height", height)
             }
+            emit(LibraryEvent.Opened(meta.id))
         }
-    }
-
-    fun create(title: String, template: Template, width: Float, height: Float) = op(null, "Couldn't create notebook") {
-        val meta = core.call<NotebookEntry>("library.create") {
-            put("title", title.ifBlank { "Untitled" })
-            put("template", com.jaidensiu.notesimple.core.CoreJson.encodeToJsonElement(Template.serializer(), template))
-            put("width", width)
-            put("height", height)
-        }
-        emit(LibraryEvent.Opened(meta.id))
     }
 
     /** [path] is a local file the app may read (picker results are copied into the cache first). */
-    fun importPdf(path: String, title: String?, allowDuplicate: Boolean = false, open: Boolean = true) =
-        op("Importing…", "Import failed") {
+    fun importPdf(path: String, title: String?, allowDuplicate: Boolean = false, open: Boolean = true) {
+        operation("Importing…", "Import failed") {
             try {
-                val meta = core.call<NotebookEntry>("library.import_pdf") {
+                val meta = core.call<NotebookEntry>(CoreMethod.LibraryImportPdf) {
                     put("path", path)
                     if (title != null) put("title", title)
                     put("allow_duplicate", allowDuplicate)
@@ -197,63 +137,124 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
                 }
             }
         }
-
-    fun rename(id: String, title: String) = op(null, "Couldn't rename") {
-        core.raw(
-            "library.rename",
-            obj {
-                put("id", id)
-                put("title", title)
-            },
-        )
     }
 
-    fun setFavorite(id: String, favorite: Boolean) = op(null, "Couldn't update") {
-        core.raw(
-            "library.update",
-            obj {
-                put("id", id)
-                put("favorite", favorite)
-            },
-        )
+    fun rename(id: String, title: String) {
+        operation(null, "Couldn't rename") {
+            core.raw(
+                CoreMethod.LibraryRename,
+                jsonObject {
+                    put("id", id)
+                    put("title", title)
+                },
+            )
+        }
     }
 
-    fun trash(ids: List<String>) = op(null, "Couldn't move to trash") {
-        core.raw(
-            "library.trash",
-            obj { putJsonArray("ids") { ids.forEach { add(it) } } },
-        )
+    fun setFavorite(id: String, favorite: Boolean) {
+        operation(null, "Couldn't update") {
+            core.raw(
+                CoreMethod.LibraryUpdate,
+                jsonObject {
+                    put("id", id)
+                    put("favorite", favorite)
+                },
+            )
+        }
     }
 
-    fun restore(ids: List<String>) = op(null, "Couldn't restore") {
-        core.raw(
-            "library.restore",
-            obj { putJsonArray("ids") { ids.forEach { add(it) } } },
-        )
+    fun trash(ids: List<String>) {
+        operation(null, "Couldn't move to trash") {
+            core.raw(
+                CoreMethod.LibraryTrash,
+                jsonObject { putJsonArray("ids") { ids.forEach { add(it) } } },
+            )
+        }
     }
 
-    fun purge(ids: List<String>) = op("Deleting…", "Couldn't delete") {
-        core.raw(
-            "library.purge",
-            obj { putJsonArray("ids") { ids.forEach { add(it) } } },
-        )
+    fun restore(ids: List<String>) {
+        operation(null, "Couldn't restore") {
+            core.raw(
+                CoreMethod.LibraryRestore,
+                jsonObject { putJsonArray("ids") { ids.forEach { add(it) } } },
+            )
+        }
     }
 
-    fun emptyTrash() = op("Emptying trash…", "Couldn't empty trash") { core.raw("library.empty_trash") }
-    fun duplicate(id: String) =
-        op("Duplicating…", "Couldn't duplicate") { core.raw("library.duplicate", obj { put("id", id) }) }
+    fun purge(ids: List<String>) {
+        operation("Deleting…", "Couldn't delete") {
+            core.raw(
+                CoreMethod.LibraryPurge,
+                jsonObject { putJsonArray("ids") { ids.forEach { add(it) } } },
+            )
+        }
+    }
 
-    private val thumbs = HashMap<String, ByteArray>()
+    fun emptyTrash() {
+        operation("Emptying trash…", "Couldn't empty trash") {
+            core.raw(CoreMethod.LibraryEmptyTrash)
+        }
+    }
+
+    fun duplicate(id: String) {
+        operation("Duplicating…", "Couldn't duplicate") {
+            core.raw(CoreMethod.LibraryDuplicate, jsonObject { put("id", id) })
+        }
+    }
 
     /** PNG cover thumbnail; cached in memory by id + revision, and on disk by the core. */
     suspend fun thumbnail(entry: NotebookEntry, width: Int): ByteArray? {
         val key = "${entry.id}-${entry.revision}-${entry.modified}-$width"
         thumbs[key]?.let { return it }
         val png = withContext(io) { NativeCore.thumbnail(entry.id, "", width) } ?: return null
-        if (thumbs.size > 200) thumbs.clear()
+        if (thumbs.size > 200) {
+            thumbs.clear()
+        }
         thumbs[key] = png
         return png
     }
 
-    private fun obj(b: JsonObjectBuilder.() -> Unit) = buildJsonObject(b)
+    private suspend fun refreshListing() {
+        listingMutex.withLock {
+            try {
+                val info = startup.ready()
+                val listing = core.call<Listing>(CoreMethod.LibraryList)
+                _state.update { it.copy(loading = false, listing = listing, pdfAvailable = info.pdf, fatal = null) }
+            } catch (e: Exception) {
+                if (e is CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+                if (_state.value.loading) {
+                    _state.update { it.copy(loading = false, fatal = e.message ?: e.toString()) }
+                } else {
+                    emit(LibraryEvent.Message("Couldn't refresh the library: ${e.message}"))
+                }
+            }
+        }
+    }
+
+    private fun emit(e: LibraryEvent) {
+        _events.update { it + e }
+    }
+
+    private fun operation(label: String?, failure: String, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            if (label != null) {
+                _state.update { it.copy(busy = label) }
+            }
+            try {
+                block()
+            } catch (e: Throwable) {
+                if (e is CancellationException) {
+                    ensureActive()
+                }
+                emit(LibraryEvent.Message("$failure: ${(e as? CoreException)?.message ?: e.message}"))
+            } finally {
+                if (label != null) _state.update { it.copy(busy = null) }
+                refreshListing()
+            }
+        }
+    }
+
+    private fun jsonObject(b: JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject(b)
 }

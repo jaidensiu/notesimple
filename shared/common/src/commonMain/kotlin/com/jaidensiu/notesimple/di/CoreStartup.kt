@@ -1,6 +1,7 @@
 package com.jaidensiu.notesimple.di
 
 import com.jaidensiu.notesimple.core.Core
+import com.jaidensiu.notesimple.core.CoreMethod
 import com.jaidensiu.notesimple.core.InitInfo
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -17,7 +18,7 @@ class CoreStartup(private val core: Core, private val platform: AppPlatform) {
     private var info: InitInfo? = null
 
     suspend fun ready(): InitInfo = mutex.withLock {
-        info ?: core.call<InitInfo>("init") {
+        info ?: core.call<InitInfo>(CoreMethod.Init) {
             put("root", platform.libraryRoot)
             put("pdfium", platform.pdfiumPath)
             put("device", platform.deviceName)

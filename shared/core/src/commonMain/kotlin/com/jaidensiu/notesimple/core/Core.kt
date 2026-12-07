@@ -27,23 +27,20 @@ val CoreJson = Json {
  * Errors are never swallowed: they surface as [CoreException] carrying the core's error code.
  */
 class Core(private val io: CoroutineDispatcher) {
-    suspend fun raw(method: String, args: JsonObject = JsonObject(emptyMap())): JsonElement =
+    suspend fun raw(method: CoreMethod, args: JsonObject = JsonObject(emptyMap())): JsonElement =
         withContext(io) { callBlocking(method, args) }
 
-    suspend inline fun <reified T> call(
-        method: String,
-        noinline args: JsonObjectBuilder.() -> Unit = {
-        },
-    ): T = decode(serializer<T>(), raw(method, buildJsonObject(args)))
+    suspend inline fun <reified T> call(method: CoreMethod, noinline args: JsonObjectBuilder.() -> Unit = {}): T =
+        decode(serializer<T>(), raw(method, buildJsonObject(args)))
 
     fun <T> decode(d: DeserializationStrategy<T>, e: JsonElement): T = CoreJson.decodeFromJsonElement(d, e)
 
-    fun callBlocking(method: String, args: JsonObject): JsonElement {
-        val out = CoreJson.parseToJsonElement(NativeCore.call(method, args.toString())).jsonObject
+    fun callBlocking(method: CoreMethod, args: JsonObject): JsonElement {
+        val out = CoreJson.parseToJsonElement(NativeCore.call(method.wire, args.toString())).jsonObject
         out["ok"]?.let { return it }
         val err = out["err"]?.jsonObject
         val code = err?.get("code")?.jsonPrimitive?.contentOrNull ?: "unknown"
         val msg = err?.get("message")?.jsonPrimitive?.contentOrNull ?: "no message"
-        throw CoreException(code, msg, method)
+        throw CoreException(code, msg, method.wire)
     }
 }
