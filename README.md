@@ -43,7 +43,7 @@ https://github.com/user-attachments/assets/7b76502b-d65b-4ffe-a1e4-3f1456809c56
 ## Features
 
 * **Cross-platform**: Android and iOS from one Kotlin codebase
-* **Low-latency ink**: pen and highlighter with pressure, front-buffered rendering on Android, 120 Hz on ProMotion iPads
+* **Low-latency ink**: pressure-sensitive pen and a highlighter, front-buffered pen rendering on Android, 120 Hz on ProMotion iOS devices
 * **Palm-friendly**: by default only the stylus draws, and fingers pan and zoom
 * **Editing tools**: eraser, lasso select, move, copy and paste, undo and redo
 * **PDF annotation**: import PDFs and export with your annotations as a PDF
@@ -157,12 +157,6 @@ Install a debug build on a connected device or emulator:
 
 ```bash
 ./gradlew :androidApp:installDebug
-```
-
-Build a debug APK only:
-
-```bash
-./gradlew :androidApp:assembleDebug
 ```
 
 ### iOS

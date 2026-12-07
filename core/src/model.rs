@@ -249,7 +249,7 @@ fn yes() -> bool { true }
 pub struct Pt {
     pub x: f32,
     pub y: f32,
-    /// Pressure 0..1 (already mapped through the user's pressure curve).
+    /// Pressure 0..1.
     pub p: f32,
     /// Milliseconds since stroke start.
     pub t: f32,
