@@ -294,6 +294,14 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
             },
         )
 
+        LibraryEvent.PasswordProtected -> NotesimpleDialog(
+            onDismiss = { dialogEvent = null },
+            title = "Can't import this PDF",
+            message = "This PDF is password protected, which Notesimple doesn't support. " +
+                "Remove the password in another app, then import it again.",
+            actions = { DialogAction("OK", primary = true) { dialogEvent = null } },
+        )
+
         is LibraryEvent.Message -> NotesimpleDialog(
             onDismiss = { dialogEvent = null },
             title = "Something went wrong",

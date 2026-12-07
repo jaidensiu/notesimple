@@ -71,6 +71,9 @@ sealed interface LibraryEvent {
 
     /** Import found an existing copy; the UI asks whether to import again. */
     data class Duplicate(val path: String, val title: String?) : LibraryEvent
+
+    /** Import refused a PDF that needs a password to open; those aren't supported. */
+    data object PasswordProtected : LibraryEvent
 }
 
 @Inject
@@ -187,7 +190,11 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
                 }
                 if (open) emit(LibraryEvent.Opened(meta.id))
             } catch (e: CoreException) {
-                if (e.code == "duplicate") emit(LibraryEvent.Duplicate(path, title)) else throw e
+                when (e.code) {
+                    "duplicate" -> emit(LibraryEvent.Duplicate(path, title))
+                    "password" -> emit(LibraryEvent.PasswordProtected)
+                    else -> throw e
+                }
             }
         }
 
