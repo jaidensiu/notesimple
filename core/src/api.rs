@@ -153,7 +153,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let template: Template = opt(a, "template")?.unwrap_or_default();
             let meta = lib()?.create(
                 &opt::<String>(a, "title")?.unwrap_or_else(|| "Untitled".into()),
-                &opt::<String>(a, "folder")?.unwrap_or_default(),
                 template,
                 opt(a, "width")?.unwrap_or(595.0),
                 opt(a, "height")?.unwrap_or(842.0),
@@ -168,7 +167,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let res = lib()?.import_pdf(
                 Path::new(&path),
                 opt::<String>(a, "title")?.as_deref(),
-                &opt::<String>(a, "folder")?.unwrap_or_default(),
                 opt::<String>(a, "password")?.as_deref(),
                 opt(a, "allow_duplicate")?.unwrap_or(false),
                 &job,
@@ -179,7 +177,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             Ok(serde_json::to_value(res?)?)
         }
         "library.rename" => Ok(serde_json::to_value(lib()?.rename(&arg::<String>(a, "id")?, &arg::<String>(a, "title")?)?)?),
-        "library.update" => Ok(serde_json::to_value(lib()?.update(&arg::<String>(a, "id")?, opt(a, "folder")?, opt(a, "tags")?, opt(a, "favorite")?)?)?),
+        "library.update" => Ok(serde_json::to_value(lib()?.set_favorite(&arg::<String>(a, "id")?, arg(a, "favorite")?)?)?),
         "library.trash" | "library.restore" => {
             let ids: Vec<String> = arg(a, "ids")?;
             for id in &ids {
@@ -206,11 +204,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             Ok(json!(n))
         }
         "library.duplicate" => Ok(serde_json::to_value(lib()?.duplicate(&arg::<String>(a, "id")?)?)?),
-        "library.folder.create" => lib()?.create_folder(&arg::<String>(a, "path")?).map(|_| json!(true)),
-        "library.folder.rename" => lib()?.rename_folder(&arg::<String>(a, "from")?, &arg::<String>(a, "to")?).map(|_| json!(true)),
-        "library.folder.delete" => lib()?.delete_folder(&arg::<String>(a, "path")?).map(|_| json!(true)),
-        "library.tag.color" => lib()?.set_tag_color(&arg::<String>(a, "tag")?, opt(a, "color")?).map(|_| json!(true)),
-        "library.tag.rename" => lib()?.rename_tag(&arg::<String>(a, "from")?, &arg::<String>(a, "to")?).map(|_| json!(true)),
         "library.search" => Ok(serde_json::to_value(lib()?.index.search(&arg::<String>(a, "query")?, opt(a, "limit")?.unwrap_or(100))?)?),
         "library.reindex" => match opt::<String>(a, "id")? {
             Some(id) => lib()?.index_notebook(&id).map(|_| json!(1)),

@@ -30,10 +30,6 @@ pub struct NotebookMeta {
     pub created: i64,
     pub modified: i64,
     #[serde(default)]
-    pub folder: String,
-    #[serde(default)]
-    pub tags: Vec<String>,
-    #[serde(default)]
     pub favorite: bool,
     #[serde(default)]
     pub trashed: Option<i64>,

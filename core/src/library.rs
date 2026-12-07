@@ -1,5 +1,5 @@
 //! Library: the set of notebooks under a root folder, open-notebook registry, import,
-//! organisation (folders, tags, favourites, trash), search indexing, archives and backups.
+//! organisation (favourites, trash), search indexing, archives and backups.
 
 use std::collections::HashMap;
 use std::fs;
@@ -120,16 +120,6 @@ pub fn ensure_space(path: &Path, needed: u64) -> Result<()> {
 
 // ---------------------------------------------------------------- library-level files
 
-#[derive(Serialize, Deserialize, Default, Clone)]
-pub struct LibraryFile {
-    #[serde(default)]
-    pub folders: Vec<String>,
-    #[serde(default)]
-    pub tag_colors: HashMap<String, u32>,
-    #[serde(flatten)]
-    pub extra: serde_json::Map<String, Value>,
-}
-
 #[derive(Serialize, Clone)]
 pub struct ListEntry {
     #[serde(flatten)]
@@ -141,9 +131,6 @@ pub struct ListEntry {
 #[derive(Serialize)]
 pub struct Listing {
     pub notebooks: Vec<ListEntry>,
-    pub folders: Vec<String>,
-    pub tags: Vec<String>,
-    pub tag_colors: HashMap<String, u32>,
 }
 
 static IMPORT_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -156,8 +143,6 @@ impl Library {
         }
         Ok(self.notebooks_dir().join(id))
     }
-    fn library_file(&self) -> LibraryFile { read_json(&self.root.join("library.json")).unwrap_or_default() }
-    fn save_library_file(&self, f: &LibraryFile) -> Result<()> { write_json(&self.root.join("library.json"), f) }
 
     // ------------------------------------------------------------ registry
 
@@ -280,8 +265,6 @@ impl Library {
                         title: id.clone(),
                         created: 0,
                         modified: 0,
-                        folder: String::new(),
-                        tags: vec![],
                         favorite: false,
                         trashed: None,
                         opened: None,
@@ -299,22 +282,7 @@ impl Library {
             }
         }
         notebooks.sort_by(|a, b| b.meta.modified.cmp(&a.meta.modified));
-        let lf = self.library_file();
-        let mut folders = lf.folders.clone();
-        let mut tags: Vec<String> = vec![];
-        for n in &notebooks {
-            if !n.meta.folder.is_empty() && !folders.contains(&n.meta.folder) {
-                folders.push(n.meta.folder.clone());
-            }
-            for t in &n.meta.tags {
-                if !tags.contains(t) {
-                    tags.push(t.clone());
-                }
-            }
-        }
-        folders.sort();
-        tags.sort();
-        Ok(Listing { notebooks, folders, tags, tag_colors: lf.tag_colors })
+        Ok(Listing { notebooks })
     }
 
     // ------------------------------------------------------------ create & import
@@ -332,13 +300,13 @@ impl Library {
         Ok(dst)
     }
 
-    pub fn create(&self, title: &str, folder: &str, template: Template, width: f32, height: f32, pages: usize) -> Result<NotebookMeta> {
+    pub fn create(&self, title: &str, template: Template, width: f32, height: f32, pages: usize) -> Result<NotebookMeta> {
         let id = new_id();
         let tmp = self.tmp_package();
         let page_refs = (0..pages.max(1))
             .map(|_| PageRef { id: new_id(), kind: PageKind::Blank { width, height, template: template.clone() }, rotation: 0, rev: 0 })
             .collect();
-        let mut meta = Notebook::create(&tmp, title, folder, page_refs, vec![], &self.device)?;
+        let mut meta = Notebook::create(&tmp, title, page_refs, vec![], &self.device)?;
         meta.id = id.clone();
         write_json(&notebook::meta_path(&tmp), &meta)?;
         self.commit_package(&tmp, &id)?;
@@ -382,7 +350,7 @@ impl Library {
         Ok((source, info))
     }
 
-    pub fn import_pdf(&self, src: &Path, title: Option<&str>, folder: &str, password: Option<&str>, allow_duplicate: bool, job: &JobHandle) -> Result<NotebookMeta> {
+    pub fn import_pdf(&self, src: &Path, title: Option<&str>, password: Option<&str>, allow_duplicate: bool, job: &JobHandle) -> Result<NotebookMeta> {
         let tmp = self.tmp_package();
         fs::create_dir_all(tmp.join("sources"))?;
         let result = (|| {
@@ -406,7 +374,7 @@ impl Library {
                 .or_else(|| Some(info.title.clone()).filter(|t| !t.trim().is_empty()))
                 .unwrap_or_else(|| src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled".into()));
             let id = new_id();
-            let mut meta = Notebook::create(&tmp, &name, folder, pages, vec![source.clone()], &self.device)?;
+            let mut meta = Notebook::create(&tmp, &name, pages, vec![source.clone()], &self.device)?;
             meta.id = id.clone();
             write_json(&notebook::meta_path(&tmp), &meta)?;
             // forget the staging path in PDFium before the directory moves
@@ -437,22 +405,9 @@ impl Library {
         Ok(m)
     }
 
-    pub fn update(&self, id: &str, folder: Option<String>, tags: Option<Vec<String>>, favorite: Option<bool>) -> Result<NotebookMeta> {
-        // A favorite-only update should leave the notebook in place in the gallery.
-        let update_modified = favorite.is_none() || folder.is_some() || tags.is_some();
-        let m = self.write_meta(id, update_modified, |m| {
-            if let Some(f) = folder {
-                m.folder = f;
-            }
-            if let Some(t) = tags {
-                m.tags = t;
-            }
-            if let Some(f) = favorite {
-                m.favorite = f;
-            }
-        })?;
-        let _ = self.index.replace_meta_rows(id, &self.meta_rows(&m));
-        Ok(m)
+    /// Leaves `modified` alone so starring a notebook doesn't move it in the gallery.
+    pub fn set_favorite(&self, id: &str, favorite: bool) -> Result<NotebookMeta> {
+        self.write_meta(id, false, |m| m.favorite = favorite)
     }
 
     pub fn set_trashed(&self, id: &str, trashed: bool) -> Result<NotebookMeta> {
@@ -508,86 +463,13 @@ impl Library {
         Ok(meta)
     }
 
-    pub fn create_folder(&self, path: &str) -> Result<()> {
-        let path = normalize_folder(path)?;
-        let mut lf = self.library_file();
-        if !lf.folders.contains(&path) {
-            lf.folders.push(path);
-        }
-        self.save_library_file(&lf)
-    }
-
-    pub fn rename_folder(&self, from: &str, to: &str) -> Result<()> {
-        let to = normalize_folder(to)?;
-        let mut lf = self.library_file();
-        let remap = |f: &str| -> Option<String> {
-            if f == from { Some(to.clone()) } else { f.strip_prefix(&format!("{from}/")).map(|rest| format!("{to}/{rest}")) }
-        };
-        lf.folders = lf.folders.iter().map(|f| remap(f).unwrap_or_else(|| f.clone())).collect();
-        self.save_library_file(&lf)?;
-        for e in self.list()?.notebooks {
-            if let Some(nf) = remap(&e.meta.folder) {
-                self.update(&e.meta.id, Some(nf), None, None)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Delete a folder; its notebooks move to the parent folder (never deleted).
-    pub fn delete_folder(&self, path: &str) -> Result<()> {
-        let parent = path.rsplit_once('/').map(|(p, _)| p.to_string()).unwrap_or_default();
-        let mut lf = self.library_file();
-        lf.folders.retain(|f| f != path && !f.starts_with(&format!("{path}/")));
-        self.save_library_file(&lf)?;
-        for e in self.list()?.notebooks {
-            if e.meta.folder == path || e.meta.folder.starts_with(&format!("{path}/")) {
-                self.update(&e.meta.id, Some(parent.clone()), None, None)?;
-            }
-        }
-        Ok(())
-    }
-
-    pub fn set_tag_color(&self, tag: &str, color: Option<u32>) -> Result<()> {
-        let mut lf = self.library_file();
-        match color {
-            Some(c) => lf.tag_colors.insert(tag.to_string(), c),
-            None => lf.tag_colors.remove(tag),
-        };
-        self.save_library_file(&lf)
-    }
-
-    pub fn rename_tag(&self, from: &str, to: &str) -> Result<()> {
-        let to = to.trim();
-        for e in self.list()?.notebooks {
-            if e.meta.tags.iter().any(|t| t == from) {
-                let mut tags: Vec<String> = e.meta.tags.iter().map(|t| if t == from { to.to_string() } else { t.clone() }).filter(|t| !t.is_empty()).collect();
-                tags.dedup();
-                self.update(&e.meta.id, None, Some(tags), None)?;
-            }
-        }
-        let mut lf = self.library_file();
-        if let Some(c) = lf.tag_colors.remove(from) {
-            if !to.is_empty() {
-                lf.tag_colors.insert(to.to_string(), c);
-            }
-        }
-        self.save_library_file(&lf)
-    }
-
     // ------------------------------------------------------------ search index
 
     fn meta_rows(&self, m: &NotebookMeta) -> Vec<(String, String, String)> {
-        let mut rows = vec![("".to_string(), "title".to_string(), m.title.clone())];
-        if !m.tags.is_empty() {
-            rows.push(("".into(), "tag".into(), m.tags.join(" ")));
-        }
-        if !m.folder.is_empty() {
-            rows.push(("".into(), "folder".into(), m.folder.replace('/', " ")));
-        }
-        rows
+        vec![("".to_string(), "title".to_string(), m.title.clone())]
     }
 
-    /// Rebuild index rows for a notebook (titles, tags, folder, typed text, notes). PDF text is not indexed.
+    /// Rebuild index rows for a notebook (title, typed text, notes). PDF text is not indexed.
     pub fn index_notebook(&self, id: &str) -> Result<()> {
         let dir = self.nb_dir(id)?;
         let meta: NotebookMeta = match self.get_open(id) {
@@ -879,22 +761,11 @@ pub struct Signature {
     pub strokes: Vec<Stroke>,
 }
 
-fn normalize_folder(p: &str) -> Result<String> {
-    let parts: Vec<&str> = p.split('/').map(str::trim).filter(|s| !s.is_empty()).collect();
-    if parts.is_empty() {
-        return Err(CoreError::invalid("folder name cannot be empty"));
-    }
-    if parts.len() > 8 {
-        return Err(CoreError::invalid("folders can be nested at most 8 levels deep"));
-    }
-    Ok(parts.join("/"))
-}
-
 const ARCHIVE_README: &str = "Notesimple archive\n\
 \n\
 This zip holds notebooks in the Notesimple open format (see docs/FORMAT.md in the source\n\
 repository). Each folder under notebooks/ is one notebook:\n\
-  meta.json       title, folder, tags, timestamps\n\
+  meta.json       title, timestamps\n\
   manifest.json   page list, source PDFs, bookmarks\n\
   pages/*.json    strokes, shapes, text and other objects per page\n\
   sources/*.pdf   original PDFs, named by SHA-256, never modified\n\
@@ -931,12 +802,5 @@ mod tests {
         assert!(newer.is_file());
         assert!(manual.is_file());
         assert!(!older.exists());
-    }
-
-    #[test]
-    fn folder_names_are_normalized_and_bounded() {
-        assert_eq!(normalize_folder(" School / Math ").unwrap(), "School/Math");
-        assert!(normalize_folder("///").is_err());
-        assert!(normalize_folder("a/b/c/d/e/f/g/h/i").is_err());
     }
 }

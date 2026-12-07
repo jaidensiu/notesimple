@@ -19,8 +19,6 @@ data class NotebookEntry(
     val title: String,
     val created: Long = 0,
     val modified: Long = 0,
-    val folder: String = "",
-    val tags: List<String> = emptyList(),
     val favorite: Boolean = false,
     val trashed: Long? = null,
     val opened: Long? = null,
@@ -33,12 +31,7 @@ data class NotebookEntry(
 )
 
 @Serializable
-data class Listing(
-    val notebooks: List<NotebookEntry> = emptyList(),
-    val folders: List<String> = emptyList(),
-    val tags: List<String> = emptyList(),
-    @SerialName("tag_colors") val tagColors: Map<String, Long> = emptyMap(),
-)
+data class Listing(val notebooks: List<NotebookEntry> = emptyList())
 
 @Serializable
 data class PageInfo(

@@ -113,7 +113,7 @@ struct History {
 
 impl Notebook {
     /// Create a new notebook package on disk.
-    pub fn create(dir: &Path, title: &str, folder: &str, pages: Vec<PageRef>, sources: Vec<SourceInfo>, device: &str) -> Result<NotebookMeta> {
+    pub fn create(dir: &Path, title: &str, pages: Vec<PageRef>, sources: Vec<SourceInfo>, device: &str) -> Result<NotebookMeta> {
         fs::create_dir_all(dir.join("pages"))?;
         fs::create_dir_all(dir.join("sources"))?;
         fs::create_dir_all(dir.join("assets"))?;
@@ -124,8 +124,6 @@ impl Notebook {
             title: title.to_string(),
             created: now,
             modified: now,
-            folder: folder.to_string(),
-            tags: vec![],
             favorite: false,
             trashed: None,
             opened: None,
@@ -614,7 +612,7 @@ mod tests {
     fn setup() -> (tempfile::TempDir, PathBuf) {
         let d = tempfile::tempdir().unwrap();
         let dir = d.path().join("nb1");
-        Notebook::create(&dir, "T", "", vec![blank("p1")], vec![], "test").unwrap();
+        Notebook::create(&dir, "T", vec![blank("p1")], vec![], "test").unwrap();
         (d, dir)
     }
 

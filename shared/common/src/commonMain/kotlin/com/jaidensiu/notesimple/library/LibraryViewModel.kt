@@ -41,7 +41,6 @@ data class LibraryUiState(
     val loading: Boolean = true,
     val listing: Listing = Listing(),
     val filter: LibraryFilter = LibraryFilter.All,
-    val folder: String? = null,
     val query: String = "",
     val hits: List<SearchHit> = emptyList(),
     val busy: String? = null,
@@ -56,7 +55,7 @@ data class LibraryUiState(
             val base = when (filter) {
                 LibraryFilter.Trash -> all.filter { it.trashed != null }
                 LibraryFilter.Favorites -> all.filter { it.trashed == null && it.favorite }
-                LibraryFilter.All -> all.filter { it.trashed == null && (folder == null || it.folder == folder) }
+                LibraryFilter.All -> all.filter { it.trashed == null }
             }
             val q = query.trim()
             if (q.isEmpty()) return base.sortedByDescending { it.modified }
@@ -122,7 +121,7 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
         }
     }
 
-    fun setFilter(f: LibraryFilter, folder: String? = null) = _state.update { it.copy(filter = f, folder = folder) }
+    fun setFilter(f: LibraryFilter) = _state.update { it.copy(filter = f) }
 
     fun setQuery(q: String) {
         _state.update { it.copy(query = q) }
@@ -171,7 +170,6 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
     fun create(title: String, template: Template, width: Float, height: Float) = op(null, "Couldn't create notebook") {
         val meta = core.call<NotebookEntry>("library.create") {
             put("title", title.ifBlank { "Untitled" })
-            put("folder", _state.value.folder ?: "")
             put("template", com.jaidensiu.notesimple.core.CoreJson.encodeToJsonElement(Template.serializer(), template))
             put("width", width)
             put("height", height)
@@ -191,7 +189,6 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
             val meta = core.call<NotebookEntry>("library.import_pdf") {
                 put("path", path)
                 if (title != null) put("title", title)
-                put("folder", _state.value.folder ?: "")
                 if (password != null) put("password", password)
                 put("allow_duplicate", allowDuplicate)
             }

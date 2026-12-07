@@ -455,7 +455,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let dir = d.path().join("n");
         let page = PageRef { id: "p".into(), kind: PageKind::Blank { width: 500.0, height: 500.0, template: Template::default() }, rotation: 0, rev: 0 };
-        Notebook::create(&dir, "t", "", vec![page], vec![], "test").unwrap();
+        Notebook::create(&dir, "t", vec![page], vec![], "test").unwrap();
         let mut nb = Notebook::open(&dir, "test").unwrap();
         add_objects(&mut nb, "p", vec![stroke_obj("a", &[(0.0, 50.0), (100.0, 50.0)]), stroke_obj("b", &[(0.0, 200.0), (100.0, 200.0)])]).unwrap();
         (d, nb)
