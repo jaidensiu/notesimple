@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jaidensiu.notesimple.canvas.CanvasEngine
 import com.jaidensiu.notesimple.canvas.ToolState
 import com.jaidensiu.notesimple.core.Core
+import com.jaidensiu.notesimple.core.CoreJson
 import com.jaidensiu.notesimple.core.ExportOptions
 import com.jaidensiu.notesimple.core.ExportResult
 import com.jaidensiu.notesimple.di.AppPlatform
@@ -17,14 +18,20 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 
 data class NotebookUi(
     val loading: Boolean = true,
@@ -65,6 +72,10 @@ class NotebookViewModel(
         viewModelScope.launch {
             try {
                 startup.ready()
+                val tools = loadTools()
+                _ui.update { it.copy(tools = tools) }
+                // saves run one after another, so a quick run of taps can't land out of order
+                launch { _ui.map { it.tools }.distinctUntilChanged().drop(1).collect { saveTools(it) } }
                 val s = NotebookSession.open(core, notebookId)
                 session = s
                 val st = s.state.value
@@ -74,6 +85,7 @@ class NotebookViewModel(
                     message("$what: ${err.message ?: err::class.simpleName}")
                 }
                 e.restorePosition(st.meta.lastPage, st.meta.lastZoom)
+                e.tools = _ui.value.tools
                 e.onStylusDetected = { _ui.update { it.copy(tools = e.tools) } }
                 _engine.value = e
                 val elsewhere = st.elsewhere
@@ -104,6 +116,28 @@ class NotebookViewModel(
             } catch (e: Throwable) {
                 _ui.update { it.copy(loading = false, error = e.message ?: e.toString()) }
             }
+        }
+    }
+
+    /** The tool setup saved in the library settings; defaults if none was saved or it can't be read. */
+    private suspend fun loadTools(): ToolState = try {
+        core.raw("settings.get").jsonObject["tools"]?.let { core.decode(ToolState.serializer(), it) } ?: ToolState()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        println("Notesimple error: Couldn't load tool settings, using defaults\n${e.stackTraceToString()}")
+        ToolState()
+    }
+
+    private suspend fun saveTools(t: ToolState) {
+        try {
+            val tools = CoreJson.encodeToJsonElement(ToolState.serializer(), t)
+            core.raw("settings.set", buildJsonObject { put("patch", buildJsonObject { put("tools", tools) }) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            println("Notesimple error: Couldn't save tool settings\n${e.stackTraceToString()}")
+            message("Couldn't save tool settings: ${e.message ?: e::class.simpleName}")
         }
     }
 

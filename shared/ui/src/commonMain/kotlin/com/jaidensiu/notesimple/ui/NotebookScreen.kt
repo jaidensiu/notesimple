@@ -392,13 +392,12 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        var optionsOpen by remember { mutableStateOf(true) }
         // tapping the active tool again hides or shows its options; other tools keep them as they are
         val pick = { kind: ToolKind ->
-            if (kind == t.kind) optionsOpen = !optionsOpen else onChange(t.copy(kind = kind))
+            onChange(if (kind == t.kind) t.copy(optionsOpen = !t.optionsOpen) else t.copy(kind = kind))
         }
         AnimatedVisibility(
-            visible = optionsOpen,
+            visible = t.optionsOpen,
             enter = slideInVertically(Motion.standard()) { it / 3 },
             exit = slideOutVertically(tween(120)) { it / 3 },
         ) {

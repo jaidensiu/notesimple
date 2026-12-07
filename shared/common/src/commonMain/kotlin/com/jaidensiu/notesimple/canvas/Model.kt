@@ -2,14 +2,18 @@ package com.jaidensiu.notesimple.canvas
 
 import com.jaidensiu.notesimple.core.PlatformImage
 import com.jaidensiu.notesimple.core.Tool
+import kotlinx.serialization.Serializable
 
 enum class PointerKind { Finger, Stylus, StylusEraser, Mouse }
 enum class PointerAction { Down, Move, Up, Cancel }
 
 enum class ToolKind { Pen, Highlighter, Eraser, Lasso }
 
+@Serializable
 data class PenStyle(val tool: Tool, val color: Long, val width: Float)
 
+/** Saved in the library settings, so every field needs a default (older saves lack newer fields). */
+@Serializable
 data class ToolState(
     val kind: ToolKind = ToolKind.Pen,
     val pen: PenStyle = PenStyle(Tool.Ballpoint, 0xFF1F2937, 1.8f),
@@ -21,6 +25,8 @@ data class ToolState(
     val fingerDraws: Boolean = false,
     /** Outline a lasso selection with the box around the ink instead of the drawn loop. */
     val lassoBox: Boolean = false,
+    /** Whether the active tool's options pill is shown. */
+    val optionsOpen: Boolean = true,
 )
 
 /** Selection made with the lasso, in view pixels for UI placement. */
