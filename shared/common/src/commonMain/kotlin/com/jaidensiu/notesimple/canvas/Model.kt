@@ -47,7 +47,7 @@ class Frame(val background: Long) {
     /** Lasso polyline in view px: x, y, ... */
     var lasso: FloatArray? = null
 
-    /** Dashed selection rectangle l, t, r, b. */
+    /** Dashed selection loop polyline in view px: x, y, ... */
     var selection: FloatArray? = null
 
     /** Eraser cursor x, y, radius. */

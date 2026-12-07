@@ -337,10 +337,22 @@ class CanvasEngine(
             }
             f.lasso = out
         }
-        _selection.value?.let { sel ->
-            val dx = drag?.let { it.dx * zoom } ?: 0f
-            val dy = drag?.let { it.dy * zoom } ?: 0f
-            f.selection = floatArrayOf(sel.left + dx, sel.top + dy, sel.right + dx, sel.bottom + dy)
+        val loop = selLoop
+        val sel = _selection.value
+        if (loop != null && sel != null) {
+            slotById(sel.page)?.let { s ->
+                val dx = drag?.dx ?: 0f
+                val dy = drag?.dy ?: 0f
+                // closed: repeat the first point
+                val out = FloatArray(loop.size + 2)
+                for (i in loop.indices step 2) {
+                    out[i] = viewX(s, loop[i] + dx)
+                    out[i + 1] = viewY(s, loop[i + 1] + dy)
+                }
+                out[loop.size] = out[0]
+                out[loop.size + 1] = out[1]
+                f.selection = out
+            }
         }
         eraserCursor?.let { f.cursor = it }
         return f
@@ -617,6 +629,9 @@ class CanvasEngine(
     /** Selection bounds in page display points. */
     private var selBounds: FloatArray? = null
 
+    /** The drawn loop around the selection in page display points: x, y, ... */
+    private var selLoop: FloatArray? = null
+
     private fun finishLasso(l: Lasso) {
         lasso = null
         host?.requestRender()
@@ -629,6 +644,7 @@ class CanvasEngine(
                 if (r.ids.isEmpty() || r.bounds.isEmpty) return@launch
                 val s = slotById(l.page) ?: return@launch
                 selBounds = baseRectToDisplay(s.info, r.bounds.l, r.bounds.t, r.bounds.r, r.bounds.b)
+                selLoop = l.pts.copyOf(l.size)
                 _selection.value = selectionInView(l.page, selBounds!!)?.copy(ids = r.ids)
             } catch (e: Throwable) {
                 onError("Couldn't select", e)
@@ -654,6 +670,7 @@ class CanvasEngine(
         drag?.let { finishDrag(it, commit = false) } // first: it un-hides the selection from tiles
         _selection.value = null
         selBounds = null
+        selLoop = null
         host?.requestRender()
     }
 
@@ -665,17 +682,6 @@ class CanvasEngine(
                 session.deleteObjects(sel.page, sel.ids)
             } catch (e: Throwable) {
                 onError("Couldn't delete", e)
-            }
-        }
-    }
-
-    fun recolorSelection(color: Long) {
-        val sel = _selection.value ?: return
-        scope.launch {
-            try {
-                session.recolor(sel.page, sel.ids, color)
-            } catch (e: Throwable) {
-                onError("Couldn't recolor", e)
             }
         }
     }
@@ -744,8 +750,10 @@ class CanvasEngine(
             val (bx, by) = displayDeltaToBase(slot.info, d.dx, d.dy)
             matrix = floatArrayOf(1f, 0f, 0f, 1f, bx, by)
             selBounds = selBounds?.let { floatArrayOf(it[0] + d.dx, it[1] + d.dy, it[2] + d.dx, it[3] + d.dy) }
-            selBounds?.let { b -> _selection.value = selectionInView(sel.page, b) }
+            selLoop = selLoop?.let { l -> FloatArray(l.size) { i -> l[i] + if (i % 2 == 0) d.dx else d.dy } }
         }
+        // moved: the new bounds; not moved (cancel, tiny drag): back where it started
+        if (sel != null) selBounds?.let { b -> _selection.value = selectionInView(sel.page, b) }
         host?.requestRender()
         val prep = dragPrep
         val ids = sel?.ids.orEmpty()
@@ -909,6 +917,13 @@ class CanvasEngine(
         drag?.takeIf { it.pointer == id }?.let { d ->
             d.dx = (x - d.startX) / zoom
             d.dy = (y - d.startY) / zoom
+            // move the selection actions with the ink
+            selBounds?.let { b ->
+                _selection.value = selectionInView(
+                    d.page,
+                    floatArrayOf(b[0] + d.dx, b[1] + d.dy, b[2] + d.dx, b[3] + d.dy),
+                )
+            }
             host?.requestRender()
             return
         }

@@ -541,7 +541,6 @@ private fun SelectionActions(engine: CanvasEngine, topInset: Float, bottomInset:
             IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = Sn.colors.danger) {
                 engine.deleteSelection()
             }
-            penColors.take(4).forEach { col -> Swatch(col, false) { engine.recolorSelection(col) } }
             VDivider()
             PillButton("Done", style = PillStyle.Plain) { engine.clearSelection() }
         }

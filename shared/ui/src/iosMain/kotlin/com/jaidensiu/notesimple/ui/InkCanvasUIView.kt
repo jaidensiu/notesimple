@@ -8,7 +8,6 @@ import com.jaidensiu.notesimple.canvas.PointerKind
 import com.jaidensiu.notesimple.core.PlatformImage
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CValue
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.useContents
 import platform.CoreFoundation.CFRetain
@@ -50,7 +49,6 @@ private class LinkTarget(private val tick: () -> Unit) : NSObject() {
  * frames are composited as CALayers: one layer per tile, CAShapeLayers for ink and overlays.
  * The engine works in physical pixels, so view points are multiplied by the screen scale.
  */
-@OptIn(ExperimentalForeignApi::class)
 class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     // a UIView subclass can't also implement a Kotlin interface
     private val host = object : CanvasHost {
@@ -281,7 +279,10 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
             val sl = inkLayers[i]
             sl.hidden = false
             sl.fillColor = color(ink.color).CGColor
-            sl.compositingFilter = if (ink.multiply) "multiplyBlendMode" else null
+            // set only on change: reassigning the filter every frame re-creates its render pass and flickers
+            if ((sl.compositingFilter != null) != ink.multiply) {
+                sl.compositingFilter = if (ink.multiply) "multiplyBlendMode" else null
+            }
             sl.zPosition = z++
             setPath(sl, ink.parts, ink.originX, ink.originY, ink.scale)
         }
@@ -291,7 +292,7 @@ class InkCanvasUIView(private val engine: CanvasEngine) : UIView(frame = CGRectM
         f.lasso?.let { pts -> setPolyline(lassoLayer, pts) }
         selectionLayer.hidden = f.selection == null
         f.selection?.let { s ->
-            setPolyline(selectionLayer, floatArrayOf(s[0], s[1], s[2], s[1], s[2], s[3], s[0], s[3], s[0], s[1]))
+            setPolyline(selectionLayer, s)
         }
         cursorLayer.hidden = f.cursor == null
         f.cursor?.let { c ->

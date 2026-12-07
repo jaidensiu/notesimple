@@ -277,7 +277,7 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) :
             postOnAnimation { front?.commit() }
         }
         line.strokeWidth = 1.5f * d
-        f.lasso?.let { pts ->
+        for (pts in listOfNotNull(f.lasso, f.selection)) {
             if (pts.size >= 4) {
                 val path = Path().apply {
                     moveTo(pts[0], pts[1])
@@ -291,11 +291,6 @@ class InkCanvasView(context: Context, private val engine: CanvasEngine) :
                 line.pathEffect = dash
                 canvas.drawPath(path, line)
             }
-        }
-        f.selection?.let { s ->
-            line.color = 0xFF2F5BEA.toInt()
-            line.pathEffect = dash
-            canvas.drawRect(s[0], s[1], s[2], s[3], line)
         }
         f.cursor?.let { c ->
             line.color = 0x99000000.toInt()
