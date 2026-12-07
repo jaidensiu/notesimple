@@ -106,7 +106,6 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
     val snackbar = remember { SnackbarHostState() }
     val share = rememberFileSharer()
     var confirmDeletePage by remember { mutableStateOf(false) }
-    val c = Sn.colors
     val density = LocalDensity.current
 
     // The canvas runs full-bleed under the floating bars. Their heights are fixed, so the space they cover is known
@@ -137,15 +136,23 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
             if (r.warnings.isNotEmpty()) snackbar.showSnackbar(exportWarning(r.warnings))
         }
     }
-    LaunchedEffect(engine, c.canvas) { engine?.background = c.canvas.toArgb().toLong() and 0xFFFFFFFFL }
+    // read here: theme colors aren't readable inside LaunchedEffect
+    val canvasColor = NotesimpleTheme.colors.canvas
+    LaunchedEffect(engine, canvasColor) { engine?.background = canvasColor.toArgb().toLong() and 0xFFFFFFFFL }
 
-    Box(Modifier.fillMaxSize().background(c.canvas)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NotesimpleTheme.colors.canvas),
+    ) {
         val e = engine
         when {
             ui.error != null -> ErrorState(ui.error ?: "", onBack, Modifier.align(Alignment.Center))
             ui.loading || e == null -> CircularProgressIndicator(
-                Modifier.align(Alignment.Center).size(28.dp),
-                color = c.textSecondary,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(28.dp),
+                color = NotesimpleTheme.colors.textSecondary,
                 strokeWidth = 2.5.dp,
             )
 
@@ -172,11 +179,14 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
 
         // status line under the top bar: one-time notice, then the zoom level
         Column(
-            Modifier.align(Alignment.TopCenter).padding(
-                top = with(density) {
-                    topInset.toDp()
-                },
-            ).padding(horizontal = 16.dp),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(
+                    top = with(density) {
+                        topInset.toDp()
+                    },
+                )
+                .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -200,18 +210,20 @@ fun NotebookScreen(notebookId: String, onBack: () -> Unit, onSaving: (Deferred<S
             )
         }
 
-        SnSnackbarHost(
+        NotesimpleSnackbarHost(
             snackbar,
-            Modifier.align(Alignment.BottomCenter).padding(
-                bottom = with(density) {
-                    bottomInset.toDp()
-                },
-            ),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    bottom = with(density) {
+                        bottomInset.toDp()
+                    },
+                ),
         )
     }
 
     if (confirmDeletePage) {
-        SnDialog(
+        NotesimpleDialog(
             onDismiss = { confirmDeletePage = false },
             title = "Delete this page?",
             message = "You can undo this.",
@@ -248,7 +260,6 @@ private fun TopBar(
     onDeletePage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = Sn.colors
     var more by remember { mutableStateOf(false) }
     Row(
         modifier.fillMaxWidth(),
@@ -256,7 +267,11 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f, fill = false).height(BarHeight).floating(CircleShape).padding(4.dp),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .height(BarHeight)
+                .floating(CircleShape)
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBtn(Icons.Rounded.ArrowBackIosNew, "Back to library", onClick = onBack)
@@ -266,7 +281,7 @@ private fun TopBar(
                         "Untitled"
                     },
                     style = MaterialTheme.typography.titleSmall,
-                    color = c.text,
+                    color = NotesimpleTheme.colors.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -275,7 +290,7 @@ private fun TopBar(
                     Text(
                         "Page ${page + 1} of ${ui.pageCount}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = c.textSecondary,
+                        color = NotesimpleTheme.colors.textSecondary,
                         maxLines = 1,
                     )
                 }
@@ -283,35 +298,46 @@ private fun TopBar(
         }
         Spacer(Modifier.width(8.dp))
         Row(
-            Modifier.height(BarHeight).floating(CircleShape).padding(4.dp),
+            modifier = Modifier
+                .height(BarHeight)
+                .floating(CircleShape)
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBtn(Icons.AutoMirrored.Rounded.Undo, "Undo", enabled = ui.canUndo && !ui.readOnly, onClick = onUndo)
             IconBtn(Icons.AutoMirrored.Rounded.Redo, "Redo", enabled = ui.canRedo && !ui.readOnly, onClick = onRedo)
             if (ui.exporting) {
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = c.accent, strokeWidth = 2.dp)
+                    CircularProgressIndicator(
+                        Modifier.size(18.dp),
+                        color = NotesimpleTheme.colors.accent,
+                        strokeWidth = 2.dp,
+                    )
                 }
             } else {
                 IconBtn(Icons.Rounded.IosShare, "Export PDF", enabled = engine != null, onClick = onExport)
             }
             Box {
                 IconBtn(Icons.Rounded.MoreHoriz, "More", onClick = { more = true })
-                SnMenu(expanded = more, onDismiss = { more = false }) {
-                    SnMenuItem("Add page after this one", Icons.AutoMirrored.Rounded.NoteAdd, enabled = !ui.readOnly) {
+                NotesimpleMenu(expanded = more, onDismiss = { more = false }) {
+                    NotesimpleMenuItem(
+                        "Add page after this one",
+                        Icons.AutoMirrored.Rounded.NoteAdd,
+                        enabled = !ui.readOnly,
+                    ) {
                         more = false
                         onAddPage()
                     }
-                    SnMenuItem("Rotate page", Icons.AutoMirrored.Rounded.RotateRight, enabled = !ui.readOnly) {
+                    NotesimpleMenuItem("Rotate page", Icons.AutoMirrored.Rounded.RotateRight, enabled = !ui.readOnly) {
                         more = false
                         onRotate()
                     }
-                    SnMenuItem("Fit width", Icons.Rounded.FitScreen, enabled = engine != null) {
+                    NotesimpleMenuItem("Fit width", Icons.Rounded.FitScreen, enabled = engine != null) {
                         more = false
                         engine?.resetZoom()
                     }
-                    SnMenuDivider()
-                    SnMenuItem(
+                    NotesimpleMenuDivider()
+                    NotesimpleMenuItem(
                         "Delete page",
                         Icons.Rounded.DeleteOutline,
                         destructive = true,
@@ -329,11 +355,19 @@ private fun TopBar(
 
 @Composable
 private fun ErrorState(message: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Sn.colors
-    Column(modifier.padding(32.dp).widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("This notebook couldn't be opened", style = MaterialTheme.typography.titleMedium, color = c.text)
+    Column(
+        modifier = modifier
+            .padding(32.dp)
+            .widthIn(max = 420.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "This notebook couldn't be opened",
+            style = MaterialTheme.typography.titleMedium,
+            color = NotesimpleTheme.colors.text,
+        )
         Spacer(Modifier.height(6.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = NotesimpleTheme.colors.textSecondary)
         Spacer(Modifier.height(18.dp))
         PillButton("Back to library", style = PillStyle.Primary, onClick = onBack)
     }
@@ -341,14 +375,19 @@ private fun ErrorState(message: String, onBack: () -> Unit, modifier: Modifier =
 
 @Composable
 private fun Notice(text: String, onDismiss: () -> Unit) {
-    val c = Sn.colors
     Row(
-        Modifier.widthIn(
-            max = 560.dp,
-        ).floating(RoundedCornerShape(25.dp)).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        modifier = Modifier
+            .widthIn(max = 560.dp)
+            .floating(RoundedCornerShape(25.dp))
+            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = c.text)
+        Text(
+            text,
+            Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.bodyMedium,
+            color = NotesimpleTheme.colors.text,
+        )
         Spacer(Modifier.width(8.dp))
         PillButton("OK", style = PillStyle.Plain, onClick = onDismiss)
     }
@@ -369,7 +408,6 @@ private fun ZoomBadge(engine: CanvasEngine) {
         delay(1200.milliseconds)
         visible = false
     }
-    val c = Sn.colors
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(120)) + scaleIn(Motion.standard(), initialScale = 0.9f),
@@ -377,10 +415,14 @@ private fun ZoomBadge(engine: CanvasEngine) {
     ) {
         Text(
             "$zoom%",
-            Modifier.clip(CircleShape).background(c.inverse).pressable(label = "Fit width") {
-                engine.resetZoom()
-            }.padding(horizontal = 12.dp, vertical = 5.dp),
-            color = c.onInverse,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(NotesimpleTheme.colors.inverse)
+                .pressable(label = "Fit width") {
+                    engine.resetZoom()
+                }
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            color = NotesimpleTheme.colors.onInverse,
             style = MaterialTheme.typography.labelMedium,
         )
     }
@@ -391,7 +433,9 @@ private fun ZoomBadge(engine: CanvasEngine) {
 private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifier = Modifier) {
     Column(
         // fixed width: sized to its widest child, hiding a wide options pill would re-center (shift) the tool row
-        modifier.widthIn(max = 640.dp).fillMaxWidth(),
+        modifier = modifier
+            .widthIn(max = 640.dp)
+            .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -417,18 +461,26 @@ private fun Tools(t: ToolState, onChange: (ToolState) -> Unit, modifier: Modifie
                     val size = SizeTransform(clip = false) { _, _ -> Motion.standard() }
                     enter togetherWith fadeOut(tween(90)) using size
                 },
-                modifier = Modifier.height(OptionsRowHeight).floating(CircleShape, alpha = alpha),
+                modifier = Modifier
+                    .height(OptionsRowHeight)
+                    .floating(CircleShape, alpha = alpha),
                 label = "toolOptions",
             ) { kind ->
                 Row(
-                    Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) { ToolOptions(kind, t, onChange) }
             }
         }
         Row(
-            Modifier.height(ToolRowHeight).floating(CircleShape).padding(4.dp),
+            modifier = Modifier
+                .height(ToolRowHeight)
+                .floating(CircleShape)
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -506,26 +558,46 @@ private fun ToolOptions(kind: ToolKind, t: ToolState, onChange: (ToolState) -> U
 
 @Composable
 private fun Swatch(color: Long, selected: Boolean, onClick: () -> Unit) {
-    val c = Sn.colors
-    Box(Modifier.size(36.dp).pressable(label = "Color", onClick = onClick), contentAlignment = Alignment.Center) {
-        if (selected) Box(Modifier.size(32.dp).border(2.dp, c.accent, CircleShape))
-        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(color)).border(0.5.dp, c.hairline, CircleShape))
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .pressable(label = "Color", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .border(2.dp, NotesimpleTheme.colors.accent, CircleShape),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(Color(color))
+                .border(0.5.dp, NotesimpleTheme.colors.hairline, CircleShape),
+        )
     }
 }
 
 @Composable
 private fun WidthDot(width: Float, selected: Boolean, visualScale: Float, color: Long?, onClick: () -> Unit) {
-    val c = Sn.colors
     Box(
-        Modifier.size(
-            36.dp,
-        ).clip(
-            CircleShape,
-        ).background(if (selected) c.accentSoft else Color.Transparent).pressable(label = "Size", onClick = onClick),
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (selected) NotesimpleTheme.colors.accentSoft else Color.Transparent)
+            .pressable(label = "Size", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val d = (width * 2.2f * visualScale + 3f).coerceAtMost(22f)
-        Box(Modifier.size(d.dp).clip(CircleShape).background(color?.let { Color(it) } ?: c.text))
+        Box(
+            modifier = Modifier
+                .size(d.dp)
+                .clip(CircleShape)
+                .background(color?.let { Color(it) } ?: NotesimpleTheme.colors.text),
+        )
     }
 }
 
@@ -536,7 +608,7 @@ private fun SelectionActions(engine: CanvasEngine, topInset: Float, bottomInset:
     val s: SelectionInfo = rememberLast(sel) ?: return
     AnimatedVisibility(visible = sel != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
         Row(
-            Modifier
+            modifier = Modifier
                 .layout { measurable, constraints ->
                     val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     val gap = 12.dp.roundToPx()
@@ -562,7 +634,7 @@ private fun SelectionActions(engine: CanvasEngine, topInset: Float, bottomInset:
                 .padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = Sn.colors.danger) {
+            IconBtn(Icons.Rounded.DeleteOutline, "Delete selection", tint = NotesimpleTheme.colors.danger) {
                 engine.deleteSelection()
             }
             VDivider()

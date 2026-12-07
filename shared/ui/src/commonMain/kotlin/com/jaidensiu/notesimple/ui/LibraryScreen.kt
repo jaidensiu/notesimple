@@ -101,7 +101,6 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
     var renaming by remember { mutableStateOf<NotebookEntry?>(null) }
     var dialogEvent by remember { mutableStateOf<LibraryEvent?>(null) }
     var confirmEmptyTrash by remember { mutableStateOf(false) }
-    val c = Sn.colors
 
     val pickPdf = rememberPdfPicker(
         onPicked = { files ->
@@ -141,7 +140,11 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
     )
     val rowSpacing = 26.dp
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NotesimpleTheme.colors.bg),
+    ) {
         val contentHeight = maxHeight - gridPadding.calculateTopPadding() - gridPadding.calculateBottomPadding()
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
@@ -177,8 +180,17 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
             }
             if (state.loading) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp), color = c.textSecondary, strokeWidth = 2.5.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            Modifier.size(28.dp),
+                            color = NotesimpleTheme.colors.textSecondary,
+                            strokeWidth = 2.5.dp,
+                        )
                     }
                 }
             } else {
@@ -198,30 +210,45 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
         if (gestureBottom > 0.dp) {
             // Let cards draw behind the Home indicator while reserving touches that start there.
             Spacer(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(gestureBottom)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(gestureBottom)
                     .pointerInput(Unit) { awaitCancellation() },
             )
         }
-        SnSnackbarHost(
+        NotesimpleSnackbarHost(
             snackbar,
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(ChromeInsets).padding(bottom = 16.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(ChromeInsets)
+                .padding(bottom = 16.dp),
         )
 
         val busy = rememberLast(state.busy)
         AnimatedVisibility(visible = state.busy != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(220))) {
             Box(
-                Modifier.fillMaxSize().background(c.scrim).pointerInput(Unit) {
-                    awaitPointerEventScope { while (true) awaitPointerEvent() }
-                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NotesimpleTheme.colors.scrim)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope { while (true) awaitPointerEvent() }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
-                    Modifier.floating(RoundedCornerShape(18.dp)).padding(horizontal = 22.dp, vertical = 18.dp),
+                    modifier = Modifier
+                        .floating(RoundedCornerShape(18.dp))
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator(Modifier.size(22.dp), color = c.accent, strokeWidth = 2.5.dp)
+                    CircularProgressIndicator(
+                        Modifier.size(22.dp),
+                        color = NotesimpleTheme.colors.accent,
+                        strokeWidth = 2.5.dp,
+                    )
                     Spacer(Modifier.width(14.dp))
-                    Text(busy ?: "", style = MaterialTheme.typography.bodyLarge, color = c.text)
+                    Text(busy ?: "", style = MaterialTheme.typography.bodyLarge, color = NotesimpleTheme.colors.text)
                 }
             }
         }
@@ -240,7 +267,7 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
         }
     }
     if (confirmEmptyTrash) {
-        SnDialog(
+        NotesimpleDialog(
             onDismiss = { confirmEmptyTrash = false },
             title = "Empty trash?",
             message = "Everything in the trash will be deleted for good. This can't be undone.",
@@ -254,7 +281,7 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
         )
     }
     when (val e = dialogEvent) {
-        is LibraryEvent.Duplicate -> SnDialog(
+        is LibraryEvent.Duplicate -> NotesimpleDialog(
             onDismiss = { dialogEvent = null },
             title = "Already in your library",
             message = "This PDF was imported before. Import another copy?",
@@ -278,7 +305,7 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
             vm.importPdf(e.path, e.title, password = pw)
         }
 
-        is LibraryEvent.Message -> SnDialog(
+        is LibraryEvent.Message -> NotesimpleDialog(
             onDismiss = { dialogEvent = null },
             title = "Something went wrong",
             message = e.text,
@@ -298,11 +325,13 @@ private fun Header(
     onImport: () -> Unit,
     onEmptyTrash: () -> Unit,
 ) {
-    val c = Sn.colors
     val actionSize = 40.dp
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = actionSize),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .heightIn(min = actionSize),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -312,7 +341,7 @@ private fun Header(
                     LibraryFilter.Trash -> "Trash"
                 },
                 style = MaterialTheme.typography.displaySmall,
-                color = c.text,
+                color = NotesimpleTheme.colors.text,
                 modifier = Modifier.weight(1f),
             )
             if (state.filter != LibraryFilter.Trash) {
@@ -340,7 +369,7 @@ private fun Header(
                 Text(
                     "Notebooks are deleted after 30 days in the trash.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = c.textSecondary,
+                    color = NotesimpleTheme.colors.textSecondary,
                     modifier = Modifier.weight(1f),
                 )
                 PillButton("Empty trash", style = PillStyle.Danger, onClick = onEmptyTrash)
@@ -351,32 +380,50 @@ private fun Header(
 
 @Composable
 private fun Banner(text: String) {
-    val c = Sn.colors
     Text(
         text,
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.danger.copy(alpha = 0.12f)).padding(14.dp),
-        color = c.danger,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(NotesimpleTheme.colors.danger.copy(alpha = 0.12f))
+            .padding(14.dp),
+        color = NotesimpleTheme.colors.danger,
         style = MaterialTheme.typography.bodyMedium,
     )
 }
 
 @Composable
 private fun EmptyState(filter: LibraryFilter, query: String, onNew: () -> Unit) {
-    val c = Sn.colors
     val (title, body) = when {
         query.isNotBlank() -> "No results" to "Nothing matches “$query”."
         filter == LibraryFilter.Trash -> "Trash is empty" to "Notebooks you delete stay here for 30 days."
         filter == LibraryFilter.Favorites -> "No favorites yet" to "Tap a notebook’s star in All to keep it here."
         else -> "Start writing" to "Create a notebook, or import a PDF to annotate."
     }
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(c.fill), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Description, null, Modifier.size(32.dp), tint = c.textSecondary)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(NotesimpleTheme.colors.fill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Description, null, Modifier.size(32.dp), tint = NotesimpleTheme.colors.textSecondary)
         }
         Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, color = c.text)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = NotesimpleTheme.colors.text)
         Spacer(Modifier.height(4.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, textAlign = TextAlign.Center)
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = NotesimpleTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
         if (filter == LibraryFilter.All && query.isBlank()) {
             Spacer(Modifier.height(20.dp))
             PillButton(
@@ -400,7 +447,6 @@ private fun NotebookCard(
     onRename: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = Sn.colors
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val coverKey = "${nb.revision}-${nb.modified}"
@@ -425,7 +471,7 @@ private fun NotebookCard(
     val shape = RoundedCornerShape(12.dp)
     Column(modifier) {
         Box(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
                 .shadow(
@@ -436,17 +482,19 @@ private fun NotebookCard(
                 )
                 .clip(shape)
                 .background(Color.White) // paper stays white in dark mode
-                .border(0.5.dp, c.hairline, shape),
+                .border(0.5.dp, NotesimpleTheme.colors.hairline, shape),
         ) {
             val t = cover?.image
             Box(
-                Modifier.fillMaxSize().pressable(
-                    enabled = !saving,
-                    label = "Open ${nb.title}",
-                    pressScale = 0.97f,
-                    onLongClick = { menu = true },
-                    onClick = onOpen,
-                ),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pressable(
+                        enabled = !saving,
+                        label = "Open ${nb.title}",
+                        pressScale = 0.97f,
+                        onLongClick = { menu = true },
+                        onClick = onOpen,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 // Cached covers show at once. The first loaded cover fades in.
@@ -454,7 +502,7 @@ private fun NotebookCard(
                 when {
                     nb.broken != null -> Text(
                         "Can't be opened",
-                        color = c.danger,
+                        color = NotesimpleTheme.colors.danger,
                         style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(12.dp),
@@ -463,25 +511,32 @@ private fun NotebookCard(
                     t != null -> Image(
                         t,
                         null,
-                        Modifier.fillMaxSize().graphicsLayer {
-                            alpha = coverAlpha
-                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                alpha = coverAlpha
+                            },
                         contentScale = ContentScale.Fit,
                     )
                 }
             }
             if (saving || loadingPreview) {
                 LinearProgressIndicator(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
                         .semantics { contentDescription = "Updating notebook preview" },
-                    color = c.accent,
-                    trackColor = c.fill,
+                    color = NotesimpleTheme.colors.accent,
+                    trackColor = NotesimpleTheme.colors.fill,
                 )
             } else if (previewFailed && nb.broken == null) {
                 Text(
                     if (t == null) "Preview unavailable" else "Couldn't update preview",
-                    Modifier.align(Alignment.BottomCenter).background(c.surface).padding(6.dp),
-                    color = c.textSecondary,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .background(NotesimpleTheme.colors.surface)
+                        .padding(6.dp),
+                    color = NotesimpleTheme.colors.textSecondary,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -489,30 +544,39 @@ private fun NotebookCard(
                 IconBtn(
                     icon = if (nb.favorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                     label = if (nb.favorite) "Remove ${nb.title} from favorites" else "Add ${nb.title} to favorites",
-                    modifier = Modifier.align(
-                        Alignment.TopEnd,
-                    ).padding(4.dp).background(Color(0xE6FFFFFF), CircleShape),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .background(Color(0xE6FFFFFF), CircleShape),
                     enabled = !saving,
                     tint = if (nb.favorite) Color(0xFF9E6D00) else Color(0xFF59554E),
                     size = 48.dp,
                 ) { vm.setFavorite(nb.id, !nb.favorite) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            Column(Modifier.weight(1f).padding(top = 2.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = 2.dp),
+            ) {
                 Text(
                     nb.title.ifBlank {
                         "Untitled"
                     },
                     style = MaterialTheme.typography.titleSmall,
-                    color = c.text,
+                    color = NotesimpleTheme.colors.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     if (nb.broken != null) "Damaged" else "${nb.pageCount} page${if (nb.pageCount == 1) "" else "s"}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = c.textSecondary,
+                    color = NotesimpleTheme.colors.textSecondary,
                 )
             }
             Box {
@@ -521,33 +585,33 @@ private fun NotebookCard(
                     "Options for ${nb.title}",
                     size = 32.dp,
                     enabled = !saving,
-                    tint = c.textSecondary,
+                    tint = NotesimpleTheme.colors.textSecondary,
                 ) {
                     menu =
                         true
                 }
-                SnMenu(expanded = menu, onDismiss = { menu = false }) {
+                NotesimpleMenu(expanded = menu, onDismiss = { menu = false }) {
                     if (inTrash) {
-                        SnMenuItem("Restore", Icons.Rounded.Restore) {
+                        NotesimpleMenuItem("Restore", Icons.Rounded.Restore) {
                             menu = false
                             vm.restore(listOf(nb.id))
                         }
-                        SnMenuDivider()
-                        SnMenuItem("Delete forever", Icons.Rounded.DeleteOutline, destructive = true) {
+                        NotesimpleMenuDivider()
+                        NotesimpleMenuItem("Delete forever", Icons.Rounded.DeleteOutline, destructive = true) {
                             menu = false
                             confirmDelete = true
                         }
                     } else {
-                        SnMenuItem("Rename", Icons.Rounded.DriveFileRenameOutline) {
+                        NotesimpleMenuItem("Rename", Icons.Rounded.DriveFileRenameOutline) {
                             menu = false
                             onRename()
                         }
-                        SnMenuItem("Duplicate", Icons.Rounded.ContentCopy) {
+                        NotesimpleMenuItem("Duplicate", Icons.Rounded.ContentCopy) {
                             menu = false
                             vm.duplicate(nb.id)
                         }
-                        SnMenuDivider()
-                        SnMenuItem("Move to trash", Icons.Rounded.DeleteOutline, destructive = true) {
+                        NotesimpleMenuDivider()
+                        NotesimpleMenuItem("Move to trash", Icons.Rounded.DeleteOutline, destructive = true) {
                             menu = false
                             vm.trash(listOf(nb.id))
                         }
@@ -557,7 +621,7 @@ private fun NotebookCard(
         }
     }
     if (confirmDelete) {
-        SnDialog(
+        NotesimpleDialog(
             onDismiss = { confirmDelete = false },
             title = "Delete “${nb.title}” forever?",
             message = "This can't be undone.",
@@ -601,11 +665,10 @@ private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template
     val title = rememberTextFieldState()
     var template by remember { mutableStateOf("blank") }
     var size by remember { mutableStateOf(paperSizes.first { it.label == "Letter" }) }
-    val c = Sn.colors
     val create = {
         onCreate(title.text.toString().trim().ifEmpty { "Untitled" }, Template(style = template), size.w, size.h)
     }
-    SnDialog(
+    NotesimpleDialog(
         onDismiss = onDismiss,
         title = "New notebook",
         actions = {
@@ -615,11 +678,11 @@ private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template
     ) {
         // No auto-focus: the title is optional, and raising the keyboard while the dialog appears stalled the main
         // thread on iOS. The done key just closes the keyboard: paper and size are still to pick.
-        SnTextField(title, placeholder = "Untitled")
+        NotesimpleTextField(title, placeholder = "Untitled")
         Text(
             "Paper",
             style = MaterialTheme.typography.labelMedium,
-            color = c.textSecondary,
+            color = NotesimpleTheme.colors.textSecondary,
             modifier = Modifier.padding(top = 4.dp),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -628,7 +691,7 @@ private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template
         Text(
             "Size",
             style = MaterialTheme.typography.labelMedium,
-            color = c.textSecondary,
+            color = NotesimpleTheme.colors.textSecondary,
             modifier = Modifier.padding(top = 4.dp),
         )
         Segmented(paperSizes.map { it.label }, paperSizes.indexOf(size), Modifier.fillMaxWidth()) {
@@ -641,15 +704,18 @@ private fun NewNotebookDialog(onDismiss: () -> Unit, onCreate: (String, Template
 /** A tiny drawing of the page pattern, so the choice is visual. */
 @Composable
 private fun PaperOption(style: String, label: String, selected: Boolean, onClick: () -> Unit) {
-    val c = Sn.colors
     val shape = RoundedCornerShape(8.dp)
     Column(Modifier.pressable(label = label, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
-            Modifier
+            modifier = Modifier
                 .size(width = 54.dp, height = 70.dp)
                 .clip(shape)
                 .background(Color.White)
-                .border(if (selected) 2.dp else 0.5.dp, if (selected) c.accent else c.hairline, shape),
+                .border(
+                    if (selected) 2.dp else 0.5.dp,
+                    if (selected) NotesimpleTheme.colors.accent else NotesimpleTheme.colors.hairline,
+                    shape,
+                ),
         ) {
             val line = Color(0xFFB8C4D9)
             val step = size.height / 9f
@@ -700,7 +766,11 @@ private fun PaperOption(style: String, label: String, selected: Boolean, onClick
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) c.accent else c.textSecondary)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) NotesimpleTheme.colors.accent else NotesimpleTheme.colors.textSecondary,
+        )
     }
 }
 
@@ -714,7 +784,7 @@ fun TextPromptDialog(
     onConfirm: (String) -> Unit,
 ) {
     val text = rememberTextFieldState(initial)
-    SnDialog(
+    NotesimpleDialog(
         onDismiss = onDismiss,
         title = title,
         actions = {
@@ -722,7 +792,7 @@ fun TextPromptDialog(
             DialogAction(confirm, primary = true, enabled = text.text.isNotBlank()) { onConfirm(text.text.toString()) }
         },
     ) {
-        SnTextField(text, password = password, autoFocus = true, onDone = {
+        NotesimpleTextField(text, password = password, autoFocus = true, onDone = {
             if (text.text.isNotBlank()) onConfirm(text.text.toString())
         })
     }

@@ -118,7 +118,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /** App palette. Neutral "paper" tones on purpose, so the app reads as itself on both platforms. */
 @Immutable
-class SnColors(
+class NotesimpleColors(
     val bg: Color,
     val surface: Color,
     /** Control fills: search field, segmented track, pressed chips. */
@@ -138,7 +138,7 @@ class SnColors(
     val dark: Boolean,
 )
 
-private val LightColors = SnColors(
+private val LightColors = NotesimpleColors(
     bg = Color(0xFFF7F6F3),
     surface = Color(0xFFFFFFFF),
     fill = Color(0x0F1C1B18),
@@ -155,7 +155,7 @@ private val LightColors = SnColors(
     dark = false,
 )
 
-private val DarkColors = SnColors(
+private val DarkColors = NotesimpleColors(
     bg = Color(0xFF121212),
     surface = Color(0xFF1E1E1F),
     fill = Color(0x1AFFFFFF),
@@ -172,13 +172,13 @@ private val DarkColors = SnColors(
     dark = true,
 )
 
-val LocalSnColors = staticCompositionLocalOf { LightColors }
+val LocalNotesimpleColors = staticCompositionLocalOf { LightColors }
 
-object Sn {
-    val colors: SnColors @Composable get() = LocalSnColors.current
+object NotesimpleTheme {
+    val colors: NotesimpleColors @Composable get() = LocalNotesimpleColors.current
 }
 
-private val SnType = Typography().let { t ->
+private val NotesimpleTypography = Typography().let { t ->
     fun s(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) =
         TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = tracking.sp)
     t.copy(
@@ -218,8 +218,8 @@ fun NotesimpleTheme(content: @Composable () -> Unit) {
         )
     }
     // no Material ripples on any platform (they look foreign on iOS): our controls dim and scale on press
-    CompositionLocalProvider(LocalSnColors provides c, LocalRippleConfiguration provides null) {
-        MaterialTheme(colorScheme = scheme, typography = SnType, content = content)
+    CompositionLocalProvider(LocalNotesimpleColors provides c, LocalRippleConfiguration provides null) {
+        MaterialTheme(colorScheme = scheme, typography = NotesimpleTypography, content = content)
     }
 }
 
@@ -285,9 +285,8 @@ fun Modifier.pressable(
  * fade draws offscreen clipped to the bounds, cutting off the shadow until it ends.
  */
 @Composable
-fun Modifier.floating(shape: Shape = RoundedCornerShape(22.dp), elevation: Dp = 10.dp, alpha: Float = 1f): Modifier {
-    val c = Sn.colors
-    return this
+fun Modifier.floating(shape: Shape = RoundedCornerShape(22.dp), elevation: Dp = 10.dp, alpha: Float = 1f): Modifier =
+    this
         .shadow(
             elevation,
             shape,
@@ -296,9 +295,8 @@ fun Modifier.floating(shape: Shape = RoundedCornerShape(22.dp), elevation: Dp = 
         )
         .graphicsLayer { this.alpha = alpha }
         .clip(shape)
-        .background(c.surface)
-        .border(0.5.dp, c.hairline, shape)
-}
+        .background(NotesimpleTheme.colors.surface)
+        .border(0.5.dp, NotesimpleTheme.colors.hairline, shape)
 
 @Composable
 fun IconBtn(
@@ -311,11 +309,16 @@ fun IconBtn(
     size: Dp = 40.dp,
     onClick: () -> Unit,
 ) {
-    val c = Sn.colors
-    val bg by animateColorAsState(if (selected) c.accentSoft else c.accentSoft.copy(alpha = 0f), tween(180))
-    val fg by animateColorAsState(tint ?: if (selected) c.accent else c.text, tween(180))
+    val bg by animateColorAsState(
+        if (selected) NotesimpleTheme.colors.accentSoft else NotesimpleTheme.colors.accentSoft.copy(alpha = 0f),
+        tween(180),
+    )
+    val fg by animateColorAsState(
+        tint ?: if (selected) NotesimpleTheme.colors.accent else NotesimpleTheme.colors.text,
+        tween(180),
+    )
     Box(
-        modifier
+        modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(bg)
@@ -338,15 +341,14 @@ fun PillButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val c = Sn.colors
     val (bg, fg) = when (style) {
-        PillStyle.Primary -> c.accent to Color.White
-        PillStyle.Secondary -> c.fill to c.text
-        PillStyle.Plain -> Color.Transparent to c.accent
-        PillStyle.Danger -> Color.Transparent to c.danger
+        PillStyle.Primary -> NotesimpleTheme.colors.accent to Color.White
+        PillStyle.Secondary -> NotesimpleTheme.colors.fill to NotesimpleTheme.colors.text
+        PillStyle.Plain -> Color.Transparent to NotesimpleTheme.colors.accent
+        PillStyle.Danger -> Color.Transparent to NotesimpleTheme.colors.danger
     }
     Row(
-        modifier
+        modifier = modifier
             .heightIn(min = 38.dp)
             .clip(CircleShape)
             .background(bg)
@@ -375,7 +377,13 @@ fun <T : Any> rememberLast(value: T?): T? {
 }
 
 @Composable
-fun VDivider() = Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(Sn.colors.hairline))
+fun VDivider() = Box(
+    modifier = Modifier
+        .padding(horizontal = 4.dp)
+        .width(1.dp)
+        .height(22.dp)
+        .background(NotesimpleTheme.colors.hairline),
+)
 
 /** iOS-style segmented control, drawn by us so it looks the same everywhere. The thumb is inset 2dp, concentric. */
 @Composable
@@ -386,29 +394,40 @@ fun Segmented(
     radius: Dp = 10.dp,
     onSelect: (Int) -> Unit,
 ) {
-    val c = Sn.colors
     val thumb = RoundedCornerShape(radius - 2.dp)
-    BoxWithConstraints(modifier.height(36.dp).clip(RoundedCornerShape(radius)).background(c.fill).padding(2.dp)) {
+    BoxWithConstraints(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(radius))
+            .background(NotesimpleTheme.colors.fill)
+            .padding(2.dp),
+    ) {
         val segment = maxWidth / options.size.coerceAtLeast(1)
         // the thumb slides between segments, like UISegmentedControl
         val x by animateDpAsState(segment * selected.coerceAtLeast(0), Motion.gentle())
         Box(
-            Modifier
+            modifier = Modifier
                 .offset(x = x)
                 .width(segment)
                 .fillMaxHeight()
                 .shadow(1.dp, thumb)
                 .clip(thumb)
-                .background(c.surface),
+                .background(NotesimpleTheme.colors.surface),
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
                 val on = i == selected
-                val color by animateColorAsState(if (on) c.text else c.textSecondary, tween(180))
+                val color by animateColorAsState(
+                    if (on) NotesimpleTheme.colors.text else NotesimpleTheme.colors.textSecondary,
+                    tween(180),
+                )
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().pressable(label = label) {
-                        onSelect(i)
-                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pressable(label = label) {
+                            onSelect(i)
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -428,31 +447,33 @@ fun Segmented(
 
 @Composable
 fun SearchField(state: TextFieldState, placeholder: String, modifier: Modifier = Modifier) {
-    val c = Sn.colors
     val keyboard = LocalSoftwareKeyboardController.current
     BasicTextField(
         state = state,
         lineLimits = TextFieldLineLimits.SingleLine,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.text),
-        cursorBrush = SolidColor(c.accent),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = NotesimpleTheme.colors.text),
+        cursorBrush = SolidColor(NotesimpleTheme.colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         onKeyboardAction = { keyboard?.hide() },
         modifier = modifier,
         decorator = TextFieldDecorator { inner ->
             Row(
-                Modifier.fillMaxWidth().height(
-                    40.dp,
-                ).clip(RoundedCornerShape(12.dp)).background(c.fill).padding(start = 10.dp, end = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NotesimpleTheme.colors.fill)
+                    .padding(start = 10.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = c.textSecondary)
+                Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = NotesimpleTheme.colors.textSecondary)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
                     if (state.text.isEmpty()) {
                         Text(
                             placeholder,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = c.textSecondary,
+                            color = NotesimpleTheme.colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -464,7 +485,7 @@ fun SearchField(state: TextFieldState, placeholder: String, modifier: Modifier =
                         Icons.Rounded.Close,
                         "Clear search",
                         size = 32.dp,
-                        tint = c.textSecondary,
+                        tint = NotesimpleTheme.colors.textSecondary,
                     ) {
                         state.clearText()
                     }
@@ -476,7 +497,7 @@ fun SearchField(state: TextFieldState, placeholder: String, modifier: Modifier =
 
 /** Single-line field. The keyboard's done key runs [onDone], or just closes the keyboard when there is none. */
 @Composable
-fun SnTextField(
+fun NotesimpleTextField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "",
@@ -484,7 +505,6 @@ fun SnTextField(
     autoFocus: Boolean = false,
     onDone: (() -> Unit)? = null,
 ) {
-    val c = Sn.colors
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -498,16 +518,19 @@ fun SnTextField(
     }
     val decorator = TextFieldDecorator { inner ->
         Box(
-            Modifier.fillMaxWidth().height(
-                46.dp,
-            ).clip(RoundedCornerShape(12.dp)).background(c.fill).padding(horizontal = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(NotesimpleTheme.colors.fill)
+                .padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (state.text.isEmpty()) {
                 Text(
                     placeholder,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = c.textSecondary,
+                    color = NotesimpleTheme.colors.textSecondary,
                     maxLines = 1,
                 )
             }
@@ -515,13 +538,13 @@ fun SnTextField(
         }
     }
     val fieldModifier = modifier.fillMaxWidth().focusRequester(focus)
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.text)
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = NotesimpleTheme.colors.text)
     if (password) {
         BasicSecureTextField(
             state = state,
             modifier = fieldModifier,
             textStyle = textStyle,
-            cursorBrush = SolidColor(c.accent),
+            cursorBrush = SolidColor(NotesimpleTheme.colors.accent),
             keyboardOptions = KeyboardOptions(
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Password,
@@ -536,7 +559,7 @@ fun SnTextField(
             modifier = fieldModifier,
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = textStyle,
-            cursorBrush = SolidColor(c.accent),
+            cursorBrush = SolidColor(NotesimpleTheme.colors.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             onKeyboardAction = done,
             decorator = decorator,
@@ -553,17 +576,16 @@ fun SnTextField(
 
 /** Centered card dialog. [actions] go bottom-right; use [DialogAction]. */
 @Composable
-fun SnDialog(
+fun NotesimpleDialog(
     onDismiss: () -> Unit,
     title: String,
     message: String? = null,
     actions: @Composable RowScope.() -> Unit,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val c = Sn.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier
+            modifier = Modifier
                 .padding(24.dp)
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
@@ -573,17 +595,21 @@ fun SnDialog(
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
-                color = c.text,
+                color = NotesimpleTheme.colors.text,
                 modifier = Modifier.padding(end = 8.dp),
             )
             // scrolls when the keyboard squeezes the dialog, so the buttons below stay visible
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 if (message != null) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = c.textSecondary,
+                        color = NotesimpleTheme.colors.textSecondary,
                         modifier = Modifier.padding(end = 8.dp),
                     )
                 }
@@ -615,10 +641,9 @@ fun DialogAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val c = Sn.colors
     val keyboard = LocalSoftwareKeyboardController.current
     Box(
-        Modifier
+        modifier = Modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             // keyboard down first, so it leaves with the dialog instead of after it (UIKit logs a snapshot warning)
@@ -631,7 +656,7 @@ fun DialogAction(
     ) {
         Text(
             text,
-            color = if (destructive) c.danger else c.accent,
+            color = if (destructive) NotesimpleTheme.colors.danger else NotesimpleTheme.colors.accent,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = if (primary ||
                     destructive
@@ -650,7 +675,7 @@ fun DialogAction(
  * a soft, wide shadow, rows with the icon on the trailing side, and a quick scale-and-fade from the anchor.
  */
 @Composable
-fun SnMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun NotesimpleMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val state = remember { MutableTransitionState(false) }
     state.targetState = expanded
     if (!state.currentState && !state.targetState && state.isIdle) return
@@ -669,7 +694,6 @@ fun SnMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Column
             )
         }
     }
-    val c = Sn.colors
     Popup(
         popupPositionProvider = provider,
         onDismissRequest = onDismiss,
@@ -685,19 +709,19 @@ fun SnMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Column
             // room around the card so the popup window doesn't clip the shadow
             Box(Modifier.padding(MenuShadowPad)) {
                 Column(
-                    Modifier
+                    modifier = Modifier
                         .width(IntrinsicSize.Max)
                         .widthIn(min = 220.dp, max = 300.dp)
                         // wide, faint shadow: depth without the dark halo of a tight one
                         .shadow(
                             24.dp,
                             MenuShape,
-                            ambientColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.10f),
-                            spotColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.10f),
+                            ambientColor = Color.Black.copy(alpha = if (NotesimpleTheme.colors.dark) 0.5f else 0.10f),
+                            spotColor = Color.Black.copy(alpha = if (NotesimpleTheme.colors.dark) 0.5f else 0.10f),
                         )
                         .clip(MenuShape)
-                        .background(c.surface)
-                        .border(0.5.dp, c.hairline, MenuShape)
+                        .background(NotesimpleTheme.colors.surface)
+                        .border(0.5.dp, NotesimpleTheme.colors.hairline, MenuShape)
                         .padding(vertical = 6.dp),
                     content = content,
                 )
@@ -750,27 +774,26 @@ private class MenuPosition(
 }
 
 @Composable
-fun SnMenuItem(
+fun NotesimpleMenuItem(
     text: String,
     icon: ImageVector? = null,
     destructive: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val c = Sn.colors
     val color = when {
-        !enabled -> c.textSecondary.copy(alpha = 0.5f)
-        destructive -> c.danger
-        else -> c.text
+        !enabled -> NotesimpleTheme.colors.textSecondary.copy(alpha = 0.5f)
+        destructive -> NotesimpleTheme.colors.danger
+        else -> NotesimpleTheme.colors.text
     }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val highlight by animateColorAsState(
-        if (pressed) c.fill else c.fill.copy(alpha = 0f),
+        if (pressed) NotesimpleTheme.colors.fill else NotesimpleTheme.colors.fill.copy(alpha = 0f),
         if (pressed) tween(40) else tween(200),
     )
     Row(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .padding(horizontal = 6.dp)
@@ -788,7 +811,9 @@ fun SnMenuItem(
     ) {
         Text(
             text,
-            Modifier.weight(1f).padding(end = 16.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp),
             style = MaterialTheme.typography.bodyLarge,
             color = color,
             maxLines = 1,
@@ -797,26 +822,34 @@ fun SnMenuItem(
     }
 }
 
-/** Separates groups (e.g. destructive actions) in an [SnMenu]. */
+/** Separates groups (e.g. destructive actions) in an [NotesimpleMenu]. */
 @Composable
-fun SnMenuDivider() =
-    Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(0.5.dp).background(Sn.colors.hairline))
+fun NotesimpleMenuDivider() = Box(
+    modifier = Modifier
+        .padding(vertical = 5.dp)
+        .fillMaxWidth()
+        .height(0.5.dp)
+        .background(NotesimpleTheme.colors.hairline),
+)
 
 @Composable
-fun SnSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
-    val c = Sn.colors
+fun NotesimpleSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier) { data ->
         Box(
-            Modifier
+            modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .widthIn(max = 520.dp)
                 .shadow(12.dp, RoundedCornerShape(16.dp))
                 .clip(RoundedCornerShape(16.dp))
-                .background(c.inverse)
+                .background(NotesimpleTheme.colors.inverse)
                 .pressable(label = "Dismiss") { data.dismiss() }
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
-            Text(data.visuals.message, color = c.onInverse, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                data.visuals.message,
+                color = NotesimpleTheme.colors.onInverse,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
