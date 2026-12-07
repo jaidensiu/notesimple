@@ -716,7 +716,7 @@ impl Library {
         Ok(serde_json::json!({ "problems": problems }))
     }
 
-    // ------------------------------------------------------------ settings & signatures
+    // ------------------------------------------------------------ settings
 
     pub fn settings(&self) -> Value { read_json(&self.root.join("settings.json")).unwrap_or_else(|_| serde_json::json!({})) }
 
@@ -730,35 +730,6 @@ impl Library {
         write_json(&self.root.join("settings.json"), &s)?;
         Ok(s)
     }
-
-    fn signatures_path(&self) -> PathBuf { self.root.join("signatures.json") }
-
-    pub fn signatures(&self) -> Vec<Signature> { read_json(&self.signatures_path()).unwrap_or_default() }
-
-    pub fn save_signature(&self, sig: Signature) -> Result<Vec<Signature>> {
-        let mut all = self.signatures();
-        all.retain(|s| s.id != sig.id);
-        all.push(sig);
-        write_json(&self.signatures_path(), &all)?;
-        Ok(all)
-    }
-
-    pub fn delete_signature(&self, id: &str) -> Result<Vec<Signature>> {
-        let mut all = self.signatures();
-        all.retain(|s| s.id != id);
-        write_json(&self.signatures_path(), &all)?;
-        Ok(all)
-    }
-}
-
-/// A saved signature: vector strokes normalized to a box starting at (0, 0).
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct Signature {
-    pub id: Id,
-    pub name: String,
-    pub width: f32,
-    pub height: f32,
-    pub strokes: Vec<Stroke>,
 }
 
 const ARCHIVE_README: &str = "Notesimple archive\n\

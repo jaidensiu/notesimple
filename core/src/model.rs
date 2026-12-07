@@ -233,7 +233,7 @@ pub struct Stroke {
     /// Whether pressure modulates width.
     #[serde(default = "yes")]
     pub pressure: bool,
-    /// Optional group (e.g. a placed signature).
+    /// Strokes placed as one unit (signatures placed by older builds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<Id>,
     pub points: Points,

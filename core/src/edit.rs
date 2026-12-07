@@ -412,27 +412,6 @@ pub fn insert_image(nb: &mut Notebook, page: &str, src: &Path, x: f32, y: f32, m
     Ok((add_objects(nb, page, vec![obj.clone()])?, obj))
 }
 
-/// Place a saved signature as grouped vector strokes, `width` points wide, centred at (x, y).
-pub fn place_signature(nb: &mut Notebook, page: &str, sig: &crate::library::Signature, x: f32, y: f32, width: f32) -> Result<(Changes, Vec<Id>)> {
-    let s = width / sig.width.max(1.0);
-    let m = Affine::scale(s, s).then(&Affine::translate(x - width / 2.0, y - sig.height * s / 2.0));
-    let group = new_id();
-    let objects: Vec<Object> = sig
-        .strokes
-        .iter()
-        .map(|st| {
-            let mut o = transform_object(&Object::Stroke(st.clone()), &m);
-            o.set_id(new_id());
-            if let Object::Stroke(s) = &mut o {
-                s.group = Some(group.clone());
-            }
-            o
-        })
-        .collect();
-    let ids = objects.iter().map(|o| o.id().to_string()).collect();
-    Ok((add_objects(nb, page, objects)?, ids))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

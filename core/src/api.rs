@@ -246,25 +246,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
         }
         "settings.get" => Ok(lib()?.settings()),
         "settings.set" => lib()?.set_settings(arg(a, "patch")?),
-        "signatures.list" => Ok(serde_json::to_value(lib()?.signatures())?),
-        "signatures.save" => {
-            let strokes: Vec<Stroke> = a.get("strokes").and_then(|v| v.as_array()).map(|arr| arr.iter().map(stroke_arg).collect::<Result<Vec<_>>>()).transpose()?.unwrap_or_default();
-            let mut b = Rect::EMPTY;
-            for s in &strokes {
-                b.union(&crate::geometry::stroke_bounds(s));
-            }
-            if b.is_empty() {
-                return Err(CoreError::invalid("signature is empty"));
-            }
-            let m = Affine::translate(-b.l, -b.t);
-            let strokes = strokes
-                .iter()
-                .filter_map(|s| if let Object::Stroke(s) = edit::transform_object(&Object::Stroke(s.clone()), &m) { Some(s) } else { None })
-                .collect();
-            let sig = library::Signature { id: new_id(), name: opt(a, "name")?.unwrap_or_else(|| "Signature".into()), width: b.width(), height: b.height(), strokes };
-            Ok(serde_json::to_value(lib()?.save_signature(sig)?)?)
-        }
-        "signatures.delete" => Ok(serde_json::to_value(lib()?.delete_signature(&arg::<String>(a, "sig")?)?)?),
 
         // -------------------------------------------------------- notebook session
         "nb.open" => {
@@ -392,14 +373,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let (ch, obj) = edit::insert_image(nb, &arg::<String>(a, "page")?, Path::new(&arg::<String>(a, "path")?), arg(a, "x")?, arg(a, "y")?, opt(a, "max_width")?.unwrap_or(240.0))?;
             Ok(json!({ "changes": changes(nb, ch), "object": obj }))
         }),
-        "nb.place_signature" => {
-            let sig_id: String = arg(a, "sig")?;
-            let sig = lib()?.signatures().into_iter().find(|s| s.id == sig_id).ok_or_else(|| CoreError::not_found("signature"))?;
-            with_nb(a, |nb| {
-                let (ch, ids) = edit::place_signature(nb, &arg::<String>(a, "page")?, &sig, arg(a, "x")?, arg(a, "y")?, opt(a, "width")?.unwrap_or(160.0))?;
-                Ok(json!({ "changes": changes(nb, ch), "ids": ids }))
-            })
-        }
         "nb.search" => with_nb(a, |nb| {
             let q: String = arg(a, "query")?;
             let mut out = vec![];

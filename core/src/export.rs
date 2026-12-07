@@ -404,7 +404,7 @@ unsafe fn write_annotation(lib: &dyn PdfiumLibraryBindings, page: FPDF_PAGE, obj
             // pressure-sensitive pen strokes stay faithful in hybrid mode by flattening
             Object::Stroke(s) if mode == Mode::Standard || (s.tool == Tool::Highlighter && s.group.is_none()) => {
                 if s.group.is_some() {
-                    return false; // signatures are flattened
+                    return false; // grouped strokes (old placed signatures) are flattened
                 }
                 // the appearance is the exact filled outline; InkList carries the centreline for editors
                 let ap = ap_items(&[scene::stroke_item(s)], m);
