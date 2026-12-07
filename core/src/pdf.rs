@@ -38,7 +38,6 @@ pub struct Doc {
 pub struct State {
     docs: HashMap<String, Doc>,
     tick: u64,
-    passwords: HashMap<String, String>,
 }
 
 struct Guarded(Mutex<State>);
@@ -70,17 +69,6 @@ pub fn with_state<R>(f: impl FnOnce(&dyn PdfiumLibraryBindings, &mut State) -> R
     let st = STATE.get_or_init(|| Guarded(Mutex::new(State::default())));
     let mut guard = st.0.lock().unwrap_or_else(|p| p.into_inner());
     f(lib, &mut guard)
-}
-
-pub fn set_password(path: &str, password: &str) -> Result<()> {
-    with_state(|_, st| {
-        st.passwords.insert(path.to_string(), password.to_string());
-        Ok(())
-    })
-}
-
-pub fn password_for(path: &str) -> Option<String> {
-    with_state(|_, st| Ok(st.passwords.get(path).cloned())).ok().flatten()
 }
 
 pub fn forget(path: &str) {
@@ -128,8 +116,7 @@ impl State {
                 close_doc(lib, d);
             }
         }
-        let pw = self.passwords.get(path).cloned();
-        let doc = unsafe { lib.FPDF_LoadDocument(path, pw.as_deref()) };
+        let doc = unsafe { lib.FPDF_LoadDocument(path, None) };
         if doc.is_null() {
             return Err(last_error(lib));
         }

@@ -315,7 +315,7 @@ impl Library {
     }
 
     /// Copy a PDF into `dir/sources/`, returning its SourceInfo. Streams; never loads the whole file.
-    pub fn ingest_pdf(&self, dir: &Path, src: &Path, password: Option<&str>, job: &JobHandle) -> Result<(SourceInfo, crate::pdf::PdfInfo)> {
+    pub fn ingest_pdf(&self, dir: &Path, src: &Path, job: &JobHandle) -> Result<(SourceInfo, crate::pdf::PdfInfo)> {
         let size = fs::metadata(src)?.len();
         ensure_space(&self.root, size)?;
         let staging = dir.join("sources").join(format!(".incoming-{}", new_id()));
@@ -327,9 +327,6 @@ impl Library {
             fs::rename(&staging, &final_path)?;
         }
         let path_str = final_path.to_string_lossy().to_string();
-        if let Some(pw) = password {
-            crate::pdf::set_password(&path_str, pw)?;
-        }
         job.progress("analyze", 0, 1);
         let info = crate::pdf::probe(&path_str)?;
         let filename = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -350,11 +347,11 @@ impl Library {
         Ok((source, info))
     }
 
-    pub fn import_pdf(&self, src: &Path, title: Option<&str>, password: Option<&str>, allow_duplicate: bool, job: &JobHandle) -> Result<NotebookMeta> {
+    pub fn import_pdf(&self, src: &Path, title: Option<&str>, allow_duplicate: bool, job: &JobHandle) -> Result<NotebookMeta> {
         let tmp = self.tmp_package();
         fs::create_dir_all(tmp.join("sources"))?;
         let result = (|| {
-            let (source, info) = self.ingest_pdf(&tmp, src, password, job)?;
+            let (source, info) = self.ingest_pdf(&tmp, src, job)?;
             if !allow_duplicate {
                 let existing = self.index.notebooks_with_source(&source.hash)?;
                 if let Some(other) = existing.into_iter().find(|n| self.read_meta(n).is_ok_and(|m| m.trashed.is_none())) {
@@ -380,10 +377,7 @@ impl Library {
             // forget the staging path in PDFium before the directory moves
             let staged = notebook::source_path(&tmp, &source.hash).to_string_lossy().to_string();
             crate::pdf::forget(&staged);
-            let dir = self.commit_package(&tmp, &id)?;
-            if let Some(pw) = password {
-                crate::pdf::set_password(&notebook::source_path(&dir, &source.hash).to_string_lossy(), pw)?;
-            }
+            self.commit_package(&tmp, &id)?;
             let _ = self.index.replace_notebook(&id, 0, &self.meta_rows(&meta), &[source.hash.clone()]);
             Ok(meta)
         })();

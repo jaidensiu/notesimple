@@ -602,9 +602,8 @@ pub fn export_pdf(snap: &Snapshot, dest: &Path, opts: &ExportOptions, job: &JobH
             for (source, list) in &by_source {
                 job.check()?;
                 let path = snap.source_path(source);
-                let pw = pdf::password_for(&path);
                 let src = pdf::with_state(|lib, _| unsafe {
-                    let d = lib.FPDF_LoadDocument(&path, pw.as_deref());
+                    let d = lib.FPDF_LoadDocument(&path, None);
                     if d.is_null() { Err(CoreError::new("password", "the source PDF could not be opened (locked?)")) } else { Ok(d) }
                 })?;
                 src_docs.insert(source.clone(), src);

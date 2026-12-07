@@ -71,7 +71,6 @@ sealed interface LibraryEvent {
 
     /** Import found an existing copy; the UI asks whether to import again. */
     data class Duplicate(val path: String, val title: String?) : LibraryEvent
-    data class NeedsPassword(val path: String, val title: String?, val retry: Boolean) : LibraryEvent
 }
 
 @Inject
@@ -178,29 +177,19 @@ class LibraryViewModel(private val core: Core, private val startup: CoreStartup,
     }
 
     /** [path] is a local file the app may read (picker results are copied into the cache first). */
-    fun importPdf(
-        path: String,
-        title: String?,
-        password: String? = null,
-        allowDuplicate: Boolean = false,
-        open: Boolean = true,
-    ) = op("Importing…", "Import failed") {
-        try {
-            val meta = core.call<NotebookEntry>("library.import_pdf") {
-                put("path", path)
-                if (title != null) put("title", title)
-                if (password != null) put("password", password)
-                put("allow_duplicate", allowDuplicate)
-            }
-            if (open) emit(LibraryEvent.Opened(meta.id))
-        } catch (e: CoreException) {
-            when (e.code) {
-                "duplicate" -> emit(LibraryEvent.Duplicate(path, title))
-                "password" -> emit(LibraryEvent.NeedsPassword(path, title, retry = password != null))
-                else -> throw e
+    fun importPdf(path: String, title: String?, allowDuplicate: Boolean = false, open: Boolean = true) =
+        op("Importing…", "Import failed") {
+            try {
+                val meta = core.call<NotebookEntry>("library.import_pdf") {
+                    put("path", path)
+                    if (title != null) put("title", title)
+                    put("allow_duplicate", allowDuplicate)
+                }
+                if (open) emit(LibraryEvent.Opened(meta.id))
+            } catch (e: CoreException) {
+                if (e.code == "duplicate") emit(LibraryEvent.Duplicate(path, title)) else throw e
             }
         }
-    }
 
     fun rename(id: String, title: String) = op(null, "Couldn't rename") {
         core.raw(

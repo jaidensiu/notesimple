@@ -294,17 +294,6 @@ fun LibraryScreen(vm: LibraryViewModel, onOpen: (String) -> Unit) {
             },
         )
 
-        is LibraryEvent.NeedsPassword -> TextPromptDialog(
-            title = if (e.retry) "Wrong password. Try again." else "This PDF is password protected",
-            initial = "",
-            confirm = "Unlock",
-            password = true,
-            onDismiss = { dialogEvent = null },
-        ) { pw ->
-            dialogEvent = null
-            vm.importPdf(e.path, e.title, password = pw)
-        }
-
         is LibraryEvent.Message -> NotesimpleDialog(
             onDismiss = { dialogEvent = null },
             title = "Something went wrong",
@@ -779,7 +768,6 @@ fun TextPromptDialog(
     title: String,
     initial: String,
     confirm: String,
-    password: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -792,7 +780,7 @@ fun TextPromptDialog(
             DialogAction(confirm, primary = true, enabled = text.text.isNotBlank()) { onConfirm(text.text.toString()) }
         },
     ) {
-        NotesimpleTextField(text, password = password, autoFocus = true, onDone = {
+        NotesimpleTextField(text, autoFocus = true, onDone = {
             if (text.text.isNotBlank()) onConfirm(text.text.toString())
         })
     }

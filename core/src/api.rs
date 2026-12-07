@@ -167,7 +167,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let res = lib()?.import_pdf(
                 Path::new(&path),
                 opt::<String>(a, "title")?.as_deref(),
-                opt::<String>(a, "password")?.as_deref(),
                 opt(a, "allow_duplicate")?.unwrap_or(false),
                 &job,
             );
@@ -261,13 +260,6 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
         "nb.close" => lib()?.close(&arg::<String>(a, "id")?).map(|_| json!(true)),
         "nb.flush" => with_nb(a, |nb| nb.flush().map(|_| json!(true))),
         "nb.state" => with_nb(a, |nb| Ok(notebook_state(nb))),
-        "nb.unlock" => with_nb(a, |nb| {
-            let hash: String = arg(a, "source")?;
-            let path = nb.source_path(&hash).to_string_lossy().to_string();
-            crate::pdf::forget(&path);
-            crate::pdf::set_password(&path, &arg::<String>(a, "password")?)?;
-            crate::pdf::probe(&path).map(|_| json!(true))
-        }),
         "nb.set_position" => with_nb(a, |nb| {
             nb.meta.last_page = opt(a, "page")?.unwrap_or(nb.meta.last_page);
             nb.meta.last_zoom = opt(a, "zoom")?.unwrap_or(nb.meta.last_zoom);
@@ -457,7 +449,7 @@ fn dispatch(method: &str, a: &Value) -> Result<Value> {
             let job = JobHandle::new(job_id.as_deref());
             let path: String = arg(a, "path")?;
             let res = with_nb(a, |nb| {
-                let (source, info) = lib()?.ingest_pdf(&nb.dir, Path::new(&path), opt::<String>(a, "password")?.as_deref(), &job)?;
+                let (source, info) = lib()?.ingest_pdf(&nb.dir, Path::new(&path), &job)?;
                 let at: usize = opt(a, "at")?.unwrap_or(nb.manifest.pages.len());
                 let pages: Vec<PageRef> = info
                     .sizes

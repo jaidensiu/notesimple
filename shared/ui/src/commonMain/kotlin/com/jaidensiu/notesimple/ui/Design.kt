@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -97,7 +96,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -501,7 +499,6 @@ fun NotesimpleTextField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    password: Boolean = false,
     autoFocus: Boolean = false,
     onDone: (() -> Unit)? = null,
 ) {
@@ -539,32 +536,16 @@ fun NotesimpleTextField(
     }
     val fieldModifier = modifier.fillMaxWidth().focusRequester(focus)
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = NotesimpleTheme.colors.text)
-    if (password) {
-        BasicSecureTextField(
-            state = state,
-            modifier = fieldModifier,
-            textStyle = textStyle,
-            cursorBrush = SolidColor(NotesimpleTheme.colors.accent),
-            keyboardOptions = KeyboardOptions(
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
-            ),
-            onKeyboardAction = done,
-            decorator = decorator,
-        )
-    } else {
-        BasicTextField(
-            state = state,
-            modifier = fieldModifier,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = textStyle,
-            cursorBrush = SolidColor(NotesimpleTheme.colors.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onKeyboardAction = done,
-            decorator = decorator,
-        )
-    }
+    BasicTextField(
+        state = state,
+        modifier = fieldModifier,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = textStyle,
+        cursorBrush = SolidColor(NotesimpleTheme.colors.accent),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        onKeyboardAction = done,
+        decorator = decorator,
+    )
     // after the dialog's entrance: bringing the keyboard up mid-animation stalls the main thread on iOS
     if (autoFocus) {
         LaunchedEffect(Unit) {
